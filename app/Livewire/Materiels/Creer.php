@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Livewire\Materiels;
+
+use App\Actions\Materiels;
+use App\Enums\Etat;
+use App\Enums\TypeMateriel;
+use App\Livewire\Concerns\AvecMessages;
+use App\Models\Centre;
+use App\Models\Designation;
+use App\Models\Materiel;
+use App\Models\User;
+use App\Support\CentreDeTravail;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Computed;
+use Livewire\Attributes\Title;
+use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+
+/**
+ * Saisie en série : le formulaire reste ouvert après chaque enregistrement
+ * et conserve type, emplacement, responsable et date (PATRIMOINE.md §5).
+ */
+#[Title('Ajouter du matériel')]
+class Creer extends Component
+{
+    use AvecMessages, WithFileUploads;
+
+    public Centre $centre;
+
+    public string $type = 'mobilier';
+
+    public string $designation = '';
+
+    public string $emplacement = '';
+
+    public string $responsable_id = '';
+
+    public int|string $quantite = 1;
+
+    public string $etat = 'bon';
+
+    public string $observations = '';
+
+    public string $date_acquisition = '';
+
+    /** @var array<int, TemporaryUploadedFile> Plusieurs photos possibles, une seule conservée. */
+    public array $photos = [];
+
+    public int $photoChoisie = 0;
+
+    public ?int $dernierId = null;
+
+    public function mount(): void
+    {
+        Gate::authorize('create', Materiel::class);
+        $this->centre = CentreDeTravail::actuel() ?? abort(409, 'Choisissez d’abord un centre.');
+        $this->date_acquisition = now()->toDateString();
+    }
+
+    /** Suggestions dès 3 caractères : liste de référence + désignations déjà utilisées. */
+    #[Computed]
+    public function suggestions(): array
+    {
+        $texte = trim($this->designation);
+        if (mb_strlen($texte) < 3) {
+            return [];
+        }
+        $motif = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $texte).'%';
+
+        $reference = Designation::query()->whereRaw('unaccent(libelle) ILIKE unaccent(?)', [$motif])->pluck('libelle');
+        $utilisees = DB::table('materiels')->whereNull('deleted_at')
+            ->whereRaw('unaccent(designation) ILIKE unaccent(?)', [$motif])->distinct()->pluck('designation');
+
+        return $reference->merge($utilisees)
+            ->unique(fn ($l) => mb_strtolower($l))
+            ->reject(fn ($l) => mb_strtolower($l) === mb_strtolower($texte))
+            ->sort()->take(8)->values()->all();
+    }
+
+    public function choisirSuggestion(string $libelle): void
+    {
+        $this->designation = $libelle;
+        unset($this->suggestions);
+    }
+
+    public function updatedPhotos(): void
+    {
+        $this->validate(['photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [], ['photos.*' => 'photo']);
+        $this->photoChoisie = 0;
+    }
+
+    public function enregistrer(Materiels $materiels): void
+    {
+        $this->validate(['photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [], ['photos.*' => 'photo']);
+
+        $materiel = $this->tenter(fn () => $materiels->creer(Auth::user(), $this->centre, [
+            'type' => $this->type,
+            'designation' => $this->designation,
+            'emplacement' => $this->emplacement,
+            'responsable_id' => $this->responsable_id,
+            'quantite' => $this->quantite,
+            'etat' => $this->etat,
+            'observations' => $this->observations,
+            'date_acquisition' => $this->date_acquisition,
+        ], $this->photos[$this->photoChoisie] ?? null), 'Enregistré. Vous pouvez saisir le suivant.');
+
+        if ($materiel) {
+            $this->dernierId = $materiel->id;
+            // On garde type, emplacement, responsable et date pour la saisie en série.
+            $this->reset('designation', 'quantite', 'etat', 'observations', 'photos', 'photoChoisie');
+            $this->resetValidation();
+        }
+    }
+
+    public function render()
+    {
+        return view('livewire.materiels.creer', [
+            'types' => TypeMateriel::cases(),
+            'etats' => Etat::cases(),
+            'utilisateurs' => User::where('actif', true)->orderBy('name')->get(),
+            'dernier' => $this->dernierId ? Materiel::find($this->dernierId) : null,
+        ]);
+    }
+}

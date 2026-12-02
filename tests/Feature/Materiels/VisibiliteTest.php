@@ -1,0 +1,84 @@
+<?php
+
+use App\Livewire\Materiels\Index;
+use App\Models\Journal;
+use App\Models\Materiel;
+use App\Services\Photos;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
+use Livewire\Livewire;
+
+beforeEach(function () {
+    $this->awa = responsable(['name' => 'Awa']);
+    $this->koffi = responsable(['name' => 'Koffi']);
+    $this->aAwa = Materiel::factory()->pour($this->awa)->create(['designation' => 'Chaise d’Awa']);
+    $this->aKoffi = Materiel::factory()->pour($this->koffi)->create(['designation' => 'Table de Koffi']);
+});
+
+test('un responsable ne voit que son matériel dans la liste', function () {
+    $this->actingAs($this->awa);
+
+    Livewire::test(Index::class)
+        ->assertSee('Chaise d’Awa')
+        ->assertDontSee('Table de Koffi');
+});
+
+test('un administrateur voit tout le matériel (tous centres)', function () {
+    $this->actingAs(admin());
+
+    Livewire::test(Index::class)->set('centre', '*')
+        ->assertSee('Chaise d’Awa')
+        ->assertSee('Table de Koffi');
+});
+
+test('la fiche d’un article d’un autre responsable est refusée', function () {
+    $this->actingAs($this->awa)->get(route('materiels.show', $this->aKoffi))->assertForbidden();
+    $this->actingAs($this->awa)->get(route('materiels.show', $this->aAwa))->assertOk()->assertSee('Chaise d’Awa');
+});
+
+test('la photo d’un article d’un autre responsable est refusée', function () {
+    Storage::fake('local');
+    $this->aKoffi->update(['photo_path' => app(Photos::class)->enregistrer(UploadedFile::fake()->image('p.jpg'))]);
+
+    $this->actingAs($this->awa)->get(route('materiels.photo', $this->aKoffi))->assertForbidden();
+    $this->actingAs($this->koffi)->get(route('materiels.photo', $this->aKoffi))->assertOk();
+});
+
+test('l’export d’un responsable ne contient que son matériel, même en forçant les filtres', function () {
+    $reponse = $this->actingAs($this->awa)->get(route('materiels.export', ['centre' => '*']));
+
+    $reponse->assertOk();
+    $lignes = lignesExcel($reponse);
+    $designations = array_column(array_slice($lignes, 1), 3);
+    expect($designations)->toBe(['Chaise d’Awa']);
+    expect($reponse->headers->get('content-disposition'))->toContain('materiel-awa-'.now()->format('Y-m-d').'.xlsx');
+});
+
+test('les écrans d’administration sont refusés à un responsable', function () {
+    $this->actingAs($this->awa);
+    $this->get(route('materiels.create'))->assertForbidden();
+    $this->get(route('materiels.corbeille'))->assertForbidden();
+});
+
+test('l’export administrateur filtré par centre : colonnes, nom de fichier et journal', function () {
+    $centre = $this->aAwa->centre;
+    $reponse = $this->actingAs(admin())->get(route('materiels.export', ['centre' => $centre->id]));
+
+    $lignes = lignesExcel($reponse);
+    expect($lignes[0])->toBe(['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Quantité', 'État', 'Observations',
+        'Date d’acquisition', 'Affecté le', 'Dernier inventaire', 'Résultat au dernier inventaire', 'Enregistré par', 'Date d’enregistrement'])
+        ->and(count($lignes))->toBe(2)
+        ->and($lignes[1][1])->toBe($centre->nom);
+    expect($reponse->headers->get('content-disposition'))->toContain('materiel-'.Str::slug($centre->nom));
+    expect(Journal::where('action', 'Export')->exists())->toBeTrue();
+});
+
+test('recherche insensible aux accents et à la casse', function () {
+    Materiel::factory()->create(['designation' => 'Château d’eau']);
+    $this->actingAs(admin());
+
+    Livewire::test(Index::class)->set('centre', '*')->set('q', 'CHATEAU')
+        ->assertSee('Château d’eau')
+        ->assertDontSee('Chaise d’Awa');
+});

@@ -4,8 +4,8 @@ namespace App\Services;
 
 use App\Enums\ActionJournal;
 use App\Models\Journal as Entree;
+use App\Models\Materiel;
 use App\Models\User;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 
@@ -19,14 +19,14 @@ use Illuminate\Support\Facades\Request;
 class Journal
 {
     /**
-     * @param  Model|null  $materiel  Matériel concerné (modèle Materiel, à partir de l'étape 3).
+     * @param  Materiel|null  $materiel  Matériel concerné.
      * @param  User|null  $responsable  Responsable concerné au moment de l'événement.
      * @param  array<string, mixed>|null  $donnees  Anciennes / nouvelles valeurs, utiles à l'audit.
      */
     public function enregistrer(
         ActionJournal $action,
         ?string $detail = null,
-        ?Model $materiel = null,
+        ?Materiel $materiel = null,
         ?User $responsable = null,
         bool $alerte = false,
         ?array $donnees = null,
@@ -39,10 +39,10 @@ class Journal
             'acteur_nom' => $acteur !== null ? $acteur->name : 'Système',
             'action' => $action->value,
             'detail' => $detail,
-            'materiel_id' => $materiel?->getKey(),
-            'materiel_designation' => $materiel?->getAttribute('designation'),
-            'materiel_code' => $materiel?->getAttribute('code'),
-            'centre_nom' => $materiel?->getAttribute('centre_nom'),
+            'materiel_id' => $materiel?->id,
+            'materiel_designation' => $materiel?->designation,
+            'materiel_code' => $materiel?->code,
+            'centre_nom' => $materiel?->loadMissing('centre')->centre->nom,
             'responsable_id' => $responsable?->id,
             'responsable_nom' => $responsable?->name,
             'alerte' => $alerte,

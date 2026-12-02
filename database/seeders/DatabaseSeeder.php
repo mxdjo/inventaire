@@ -44,8 +44,6 @@ class DatabaseSeeder extends Seeder
             $centres[$code] = Centre::firstOrCreate(['nom' => $nom], ['code_court' => $code, 'created_by' => $users['admin']->id]);
         }
 
-        if (class_exists(DemoMaterielSeeder::class)) {
-            $this->call(DemoMaterielSeeder::class, parameters: ['users' => $users, 'centres' => $centres]);
-        }
+        $this->call(DemoMaterielSeeder::class, parameters: ['users' => $users, 'centres' => $centres]);
     }
 }

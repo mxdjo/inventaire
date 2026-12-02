@@ -50,7 +50,7 @@ test('un compte supprimé ne peut pas se connecter', function () {
 
 test('un compte désactivé pendant la session est déconnecté à la requête suivante', function () {
     $user = responsable();
-    $this->actingAs($user)->get('/')->assertOk();
+    $this->actingAs($user)->get('/materiels')->assertOk();
 
     $user->update(['actif' => false]);
 

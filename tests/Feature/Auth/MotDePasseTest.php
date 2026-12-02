@@ -30,7 +30,7 @@ test('changer son mot de passe lève l’obligation et est journalisé', functio
     expect($user->doit_changer_mot_de_passe)->toBeFalse()
         ->and(Hash::check('NouveauSecret42', $user->password))->toBeTrue();
 
-    $this->actingAs($user)->get('/')->assertOk();
+    $this->actingAs($user)->get('/materiels')->assertOk();
 
     expect(Journal::where('action', 'Mot de passe changé')->where('acteur_id', $user->id)->exists())->toBeTrue();
 });

@@ -1,15 +1,33 @@
 <?php
 
+use App\Http\Controllers\ExportController;
+use App\Http\Controllers\PhotoController;
 use App\Livewire\Centres\Choix as ChoixCentre;
+use App\Livewire\Materiels\Corbeille;
+use App\Livewire\Materiels\Creer as CreerMateriel;
+use App\Livewire\Materiels\Fiche as FicheMateriel;
+use App\Livewire\Materiels\Index as ListeMateriels;
 use App\Livewire\Utilisateurs\Index as Utilisateurs;
 use Illuminate\Support\Facades\Route;
 
 // Connexion, déconnexion et PUT /user/password sont fournis par Fortify.
 
 Route::middleware('auth')->group(function () {
-    Route::view('/', 'accueil')->name('accueil');
+    // Accueil : liste du matériel pour un administrateur, « Mon matériel » pour un responsable.
+    Route::get('/', fn () => redirect()->route(
+        auth()->user()->estAdmin() || ! Route::has('mon-materiel') ? 'materiels.index' : 'mon-materiel'
+    ))->name('accueil');
+
     Route::view('/mot-de-passe', 'compte.mot-de-passe')->name('mot-de-passe.edit');
 
     Route::get('/centre', ChoixCentre::class)->name('centre.choix');
     Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs.index');
+
+    Route::get('/materiels', ListeMateriels::class)->name('materiels.index');
+    Route::get('/materiels/ajouter', CreerMateriel::class)->middleware('centre')->name('materiels.create');
+    Route::get('/materiels/corbeille', Corbeille::class)->name('materiels.corbeille');
+    Route::get('/materiels/{materiel}', FicheMateriel::class)->name('materiels.show');
+    Route::get('/materiels/{materiel}/photo', PhotoController::class)->name('materiels.photo');
+
+    Route::get('/exports/materiel', [ExportController::class, 'materiels'])->name('materiels.export');
 });

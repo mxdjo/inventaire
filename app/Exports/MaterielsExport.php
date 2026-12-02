@@ -1,0 +1,53 @@
+<?php
+
+namespace App\Exports;
+
+use App\Models\Materiel;
+use Illuminate\Database\Eloquent\Builder;
+use Maatwebsite\Excel\Concerns\FromQuery;
+
+class MaterielsExport extends ExportEck implements FromQuery
+{
+    protected array $colonnesDate = ['J', 'K', 'O'];
+
+    /** @param  Builder<Materiel>  $requete  Requête déjà filtrée par Materiel::visiblePour(). */
+    public function __construct(private Builder $requete) {}
+
+    public function query(): Builder
+    {
+        return $this->requete->clone()->with(['centre', 'responsable', 'auteur', 'derniereAffectation']);
+    }
+
+    public function title(): string
+    {
+        return 'Matériel';
+    }
+
+    public function headings(): array
+    {
+        return ['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Quantité', 'État', 'Observations',
+            'Date d’acquisition', 'Affecté le', 'Dernier inventaire', 'Résultat au dernier inventaire', 'Enregistré par', 'Date d’enregistrement'];
+    }
+
+    /** @param  Materiel  $m */
+    public function map(mixed $m): array
+    {
+        return [
+            $m->code ?? '',
+            $m->centre->nom,
+            $m->type->libelle(),
+            $m->designation,
+            $m->emplacement,
+            $m->responsable->name ?? '',
+            $m->quantite,
+            $m->etat->libelle(),
+            $m->observations ?? '',
+            $this->date($m->date_acquisition),
+            $m->responsable ? $this->date($m->derniereAffectation?->created_at) : '',
+            '', // Dernier inventaire : complété à l'étape « inventaires ».
+            '',
+            $m->auteur->name,
+            $this->date($m->created_at),
+        ];
+    }
+}
