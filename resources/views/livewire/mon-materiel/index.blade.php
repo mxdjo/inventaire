@@ -41,7 +41,7 @@
                         <a class="font-semibold hover:text-primaire hover:underline" href="{{ route('materiels.show', $m) }}">{{ $m->designation }} <span class="font-normal text-discret">× {{ $m->quantite }}</span></a>
                         <x-etat :etat="$m->etat" class="mr-0" />
                     </div>
-                    <p class="discret mt-0.5 flex items-center gap-1"><x-icone nom="lieu" classe="size-4 flex-none" /> {{ $m->emplacement }} · {{ $m->centre->nom }}</p>
+                    <p class="discret mt-0.5 flex items-center gap-1"><x-icone nom="lieu" classe="size-4 flex-none" /> {{ $m->nom_emplacement ?: '—' }} · {{ $m->centre->nom }}</p>
                     @if ($m->code) <span class="puce mt-1 font-mono">{{ $m->code }}</span> @endif
                     @if ($m->observations) <p class="discret mt-1">{{ $m->observations }}</p> @endif
                 </div>

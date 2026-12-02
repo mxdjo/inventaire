@@ -2,6 +2,7 @@
 
 use App\Livewire\Materiels\Creer;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Materiel;
 use App\Support\CentreDeTravail;
 use Livewire\Livewire;
@@ -13,6 +14,7 @@ test('sans centre de travail, l’ajout demande d’abord le centre', function (
 
 test('la saisie en série conserve type, emplacement, responsable et date', function () {
     $centre = Centre::factory()->create();
+    $cour = Emplacement::create(['centre_id' => $centre->id, 'nom' => 'Cour']);
     $resp = responsable();
     $this->actingAs(admin());
     CentreDeTravail::definir($centre);
@@ -20,7 +22,7 @@ test('la saisie en série conserve type, emplacement, responsable et date', func
     Livewire::test(Creer::class)
         ->set('type', 'immobilier')
         ->set('designation', 'Forage')
-        ->set('emplacement', 'Cour')
+        ->set('emplacement_id', (string) $cour->id)
         ->set('responsable_id', (string) $resp->id)
         ->set('date_acquisition', '2024-05-01')
         ->set('quantite', 2)
@@ -30,7 +32,7 @@ test('la saisie en série conserve type, emplacement, responsable et date', func
         ->assertSet('designation', '')
         ->assertSet('quantite', 1)
         ->assertSet('type', 'immobilier')
-        ->assertSet('emplacement', 'Cour')
+        ->assertSet('emplacement_id', (string) $cour->id)
         ->assertSet('responsable_id', (string) $resp->id)
         ->assertSet('date_acquisition', '2024-05-01');
 
@@ -46,7 +48,7 @@ test('les erreurs de validation s’affichent sur le formulaire', function () {
         ->set('designation', 'Chaise')
         ->set('quantite', 0)
         ->call('enregistrer')
-        ->assertHasErrors(['quantite', 'emplacement']);
+        ->assertHasErrors(['quantite', 'emplacement_id']);
 
     expect(Materiel::count())->toBe(0);
 });
@@ -60,4 +62,19 @@ test('suggestions de désignation dès 3 caractères, sans accents', function ()
 
     $composant->set('designation', 'ecr');
     expect($composant->get('suggestions'))->toContain('Écran');
+});
+
+test('ajout rapide d’un emplacement depuis le formulaire', function () {
+    $centre = Centre::factory()->create();
+    $this->actingAs(admin());
+    CentreDeTravail::definir($centre);
+
+    $vue = Livewire::test(Creer::class)
+        ->set('nouvelEmplacement', '  Salle   DSS-2 ')
+        ->call('ajouterEmplacement')
+        ->assertSet('info', 'Emplacement ajouté.');
+
+    $e = Emplacement::sole();
+    expect($e->nom)->toBe('Salle DSS-2')->and($e->centre_id)->toBe($centre->id);
+    $vue->assertSet('emplacement_id', (string) $e->id);
 });

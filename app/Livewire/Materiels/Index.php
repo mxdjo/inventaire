@@ -5,6 +5,7 @@ namespace App\Livewire\Materiels;
 use App\Enums\Etat;
 use App\Enums\TypeMateriel;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Materiel;
 use App\Models\User;
 use App\Support\CentreDeTravail;
@@ -99,12 +100,12 @@ class Index extends Component
             ->when(! empty($filtres['sans_responsable']), fn (Builder $q) => $q->whereNull('responsable_id'))
             ->when(($filtres['responsable'] ?? '') !== '', fn (Builder $q) => $q->where('responsable_id', (int) $filtres['responsable']))
             ->recherche((string) ($filtres['q'] ?? ''))
-            ->with(['centre', 'responsable.coordination', 'auteur']);
+            ->with(['centre', 'emplacement', 'responsable.coordination', 'auteur']);
 
         match ($filtres['tri'] ?? 'recent') {
             'designation' => $requete->orderBy('designation'),
             'code' => $requete->orderByRaw('code IS NULL')->orderBy('code'),
-            'emplacement' => $requete->orderBy('emplacement'),
+            'emplacement' => $requete->orderBy(Emplacement::select('nom')->whereColumn('emplacements.id', 'materiels.emplacement_id')),
             'responsable' => $requete->orderBy(User::select('name')->whereColumn('users.id', 'materiels.responsable_id')),
             default => $requete->orderByDesc('created_at'),
         };

@@ -15,7 +15,7 @@
             <x-etat :etat="$m->etat" />
         </div>
         <div class="discret">
-            {{ $m->emplacement }}
+            {{ $m->nom_emplacement ?: '—' }}
             @if ($m->date_acquisition) · Acquis le {{ $m->date_acquisition->format('d/m/Y') }} @endif
         </div>
         @if ($m->observations) <div class="discret">{{ $m->observations }}</div> @endif

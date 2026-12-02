@@ -5,6 +5,7 @@ use App\Enums\Etat;
 use App\Exceptions\RegleMetierException;
 use App\Models\Affectation;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Journal;
 use App\Models\Materiel;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -21,7 +22,8 @@ function actions(): Materiels
 
 function donneesArticle(array $surcharge = []): array
 {
-    return ['type' => 'mobilier', 'designation' => 'Chaise', 'emplacement' => 'Salle 1', 'quantite' => 10, 'etat' => 'bon', ...$surcharge];
+    // Immobilier : l'emplacement est facultatif (le mobilier est testé à part).
+    return ['type' => 'immobilier', 'designation' => 'Chaise', 'quantite' => 10, 'etat' => 'bon', ...$surcharge];
 }
 
 test('un administrateur enregistre un article : auteur, affectation et journal', function () {
@@ -51,7 +53,7 @@ test('validation : quantité ≥ 1, champs obligatoires, responsable actif', fun
 })->with([
     'quantité nulle' => [['quantite' => 0]],
     'sans désignation' => [['designation' => '  ']],
-    'sans emplacement' => [['emplacement' => '']],
+    'mobilier sans emplacement' => [['type' => 'mobilier']],
     'type inconnu' => [['type' => 'voiture']],
     'date future' => [['date_acquisition' => now()->addDay()->toDateString()]],
 ])->throws(ValidationException::class);
@@ -176,9 +178,9 @@ test('un responsable ne peut pas supprimer', function () {
 })->throws(AuthorizationException::class);
 
 test('la correction d’un article journalise les champs modifiés', function () {
-    $m = Materiel::factory()->create(['quantite' => 5, 'emplacement' => 'Salle 1']);
+    $m = Materiel::factory()->create(['quantite' => 5]);
 
-    actions()->modifier(admin(), $m, ['quantite' => 7, 'emplacement' => 'Salle 1', 'designation' => 'Ignorée']);
+    actions()->modifier(admin(), $m, ['quantite' => 7, 'designation' => 'Ignorée']);
 
     $m->refresh();
     expect($m->quantite)->toBe(7)->and($m->designation)->not->toBe('Ignorée');
@@ -189,3 +191,40 @@ test('l’historique des affectations est en ajout seul (base)', function () {
     $m = actions()->creer(admin(), Centre::factory()->create(), donneesArticle(['responsable_id' => responsable()->id]));
     DB::table('affectations')->where('materiel_id', $m->id)->update(['origine' => 'manuelle']);
 })->throws(QueryException::class, 'ajout seul');
+
+describe('emplacements', function () {
+    test('le mobilier est rattaché à un emplacement de son centre', function () {
+        $centre = Centre::factory()->create();
+        $salle = Emplacement::create(['centre_id' => $centre->id, 'nom' => 'Salle RESA']);
+
+        $m = actions()->creer(admin(), $centre, donneesArticle(['type' => 'mobilier', 'emplacement_id' => $salle->id]));
+
+        expect($m->nom_emplacement)->toBe('Salle RESA');
+        expect(Journal::where('action', 'Création')->sole()->detail)->toContain('Salle RESA');
+    });
+
+    test('un emplacement d’un autre centre est refusé', function () {
+        $ailleurs = Emplacement::create(['centre_id' => Centre::factory()->create()->id, 'nom' => 'Cour']);
+
+        actions()->creer(admin(), Centre::factory()->create(), donneesArticle(['type' => 'mobilier', 'emplacement_id' => $ailleurs->id]));
+    })->throws(ValidationException::class);
+
+    test('changer l’emplacement est journalisé avec les noms', function () {
+        $centre = Centre::factory()->create();
+        [$a, $b] = [Emplacement::create(['centre_id' => $centre->id, 'nom' => 'Magasin']), Emplacement::create(['centre_id' => $centre->id, 'nom' => 'Cour'])];
+        $m = Materiel::factory()->create(['centre_id' => $centre->id, 'emplacement_id' => $a->id]);
+
+        actions()->modifier(admin(), $m, ['emplacement_id' => $b->id]);
+
+        expect($m->fresh()->nom_emplacement)->toBe('Cour')
+            ->and(Journal::where('action', 'Modification')->sole()->donnees)->toEqual(['emplacement_id' => ['avant' => 'Magasin', 'apres' => 'Cour']]);
+    });
+
+    test('recherche par nom d’emplacement', function () {
+        $centre = Centre::factory()->create();
+        $salle = Emplacement::create(['centre_id' => $centre->id, 'nom' => 'Salle Wah Z']);
+        Materiel::factory()->create(['centre_id' => $centre->id, 'emplacement_id' => $salle->id, 'designation' => 'Écran']);
+
+        expect(Materiel::recherche('wah z')->pluck('designation')->all())->toBe(['Écran']);
+    });
+});

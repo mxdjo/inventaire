@@ -3,20 +3,22 @@
 namespace App\Actions;
 
 use App\Enums\ActionJournal;
-use App\Enums\FonctionCoordination;
+use App\Enums\Fonction;
 use App\Enums\Role;
 use App\Exceptions\RegleMetierException;
-use App\Models\Coordination;
 use App\Models\User;
 use App\Services\Journal;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
- * Gestion des comptes utilisateurs (réservée aux administrateurs).
+ * Gestion des comptes utilisateurs : par les administrateurs, et pour leurs membres
+ * par les responsables de coordination et les directeurs locaux.
  *
  * Les mots de passe provisoires sont générés ici et affichés une seule fois
  * à l'administrateur ; l'utilisateur devra les changer à sa première connexion.
@@ -26,59 +28,67 @@ class Comptes
     public function __construct(private Journal $journal) {}
 
     /**
-     * @param  array<string, mixed>  $donnees
+     * Création d'un compte par un administrateur.
+     *
+     * @param  array<string, mixed>  $donnees  name, identifiant, role, et pour un utilisateur :
+     *                                         fonction + coordination_id ou centre_id
      * @return array{0: User, 1: string} Le compte créé et son mot de passe provisoire.
      */
     public function creer(User $acteur, array $donnees): array
     {
         Gate::forUser($acteur)->authorize('create', User::class);
+        if (! $acteur->estAdmin()) {
+            throw new AuthorizationException;
+        }
 
-        $donnees['identifiant'] = mb_strtolower(trim($donnees['identifiant'] ?? ''));
-        Validator::make($donnees, [
-            'name' => ['required', 'string', 'max:255'],
-            'identifiant' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'identifiant')],
+        $donnees = $this->validerIdentite($donnees, [
             'role' => ['required', Rule::enum(Role::class)],
-            // Un utilisateur appartient à une coordination, avec une fonction ; pas un administrateur.
-            'coordination_id' => ['nullable', 'required_if:role,responsable', 'integer', Rule::exists('coordinations', 'id')],
-            'fonction' => ['nullable', 'required_if:role,responsable', Rule::enum(FonctionCoordination::class)],
-        ], [
-            'coordination_id.required_if' => 'Choisissez la coordination de cet utilisateur.',
-            'fonction.required_if' => 'Choisissez sa fonction dans la coordination.',
-            'identifiant.regex' => 'L’identifiant ne peut contenir que des lettres minuscules sans accent, des chiffres, des points, tirets ou soulignés.',
-            'identifiant.unique' => 'Cet identifiant existe déjà.',
-        ])->validate();
+            'fonction' => ['nullable', 'required_if:role,responsable', Rule::enum(Fonction::class)],
+            'coordination_id' => ['nullable', 'integer', Rule::exists('coordinations', 'id')],
+            'centre_id' => ['nullable', 'integer', Rule::exists('centres', 'id')],
+        ]);
 
-        $provisoire = $this->motDePasseProvisoire();
+        $estAdmin = $donnees['role'] === Role::Admin->value;
+        $rattachement = $estAdmin
+            ? ['fonction' => null, 'coordination_id' => null, 'centre_id' => null]
+            : $this->rattachementValide(Fonction::from($donnees['fonction']), $donnees['coordination_id'] ?? null, $donnees['centre_id'] ?? null);
 
-        $user = DB::transaction(function () use ($acteur, $donnees, $provisoire) {
-            $user = User::create([
-                'name' => trim($donnees['name']),
-                'identifiant' => $donnees['identifiant'],
-                'role' => $donnees['role'],
-                'coordination_id' => $donnees['role'] === Role::Admin->value ? null : ($donnees['coordination_id'] ?? null),
-                'fonction' => $donnees['role'] === Role::Admin->value ? null : ($donnees['fonction'] ?? null),
-                'password' => $provisoire,
-                'actif' => true,
-                'doit_changer_mot_de_passe' => true,
-                'created_by' => $acteur->id,
+        return $this->enregistrer($acteur, $donnees + ['role' => $donnees['role']], $rattachement);
+    }
+
+    /**
+     * Création d'un membre par un responsable de coordination ou un directeur local,
+     * rattaché à la même coordination (ou au même centre) que lui. Limite : User::MAX_MEMBRES
+     * comptes non supprimés par créateur.
+     *
+     * @param  array<string, mixed>  $donnees  name, identifiant
+     * @return array{0: User, 1: string}
+     */
+    public function creerMembre(User $acteur, array $donnees): array
+    {
+        if (! $acteur->peutGererMembres()) {
+            throw new AuthorizationException;
+        }
+        $donnees = $this->validerIdentite($donnees);
+
+        return DB::transaction(function () use ($acteur, $donnees) {
+            // Verrou sur le créateur : deux créations simultanées ne dépassent pas la limite.
+            User::whereKey($acteur->id)->lockForUpdate()->first();
+            if ($acteur->membresCrees()->count() >= User::MAX_MEMBRES) {
+                throw new RegleMetierException('Vous avez atteint la limite de '.User::MAX_MEMBRES.' comptes. Supprimez un compte inutilisé pour en créer un autre.');
+            }
+
+            return $this->enregistrer($acteur, $donnees + ['role' => Role::Responsable->value], [
+                'fonction' => Fonction::Membre,
+                'coordination_id' => $acteur->coordination_id,
+                'centre_id' => $acteur->coordination_id ? null : $acteur->centre_id,
             ]);
-
-            $user->load('coordination');
-            $this->journal->enregistrer(
-                ActionJournal::CompteCree,
-                "{$user->name} ({$user->identifiant}) · ".mb_strtolower($user->role->libelle()).($user->rattachement() ? ' · '.$user->rattachement() : ''),
-                acteur: $acteur,
-            );
-
-            return $user;
         });
-
-        return [$user->refresh(), $provisoire];
     }
 
     public function changerRole(User $acteur, User $cible, Role $role): void
     {
-        Gate::forUser($acteur)->authorize('update', $cible);
+        Gate::forUser($acteur)->authorize('changerRole', $cible);
 
         if ($cible->role === $role) {
             return;
@@ -89,7 +99,7 @@ class Comptes
 
         DB::transaction(function () use ($acteur, $cible, $role) {
             $ancien = $cible->role;
-            $cible->update(['role' => $role] + ($role === Role::Admin ? ['coordination_id' => null, 'fonction' => null] : []));
+            $cible->update(['role' => $role] + ($role === Role::Admin ? ['coordination_id' => null, 'centre_id' => null, 'fonction' => null] : []));
             $this->journal->enregistrer(
                 ActionJournal::CompteModifie,
                 "{$cible->name} : rôle {$ancien->libelle()} → {$role->libelle()}",
@@ -99,26 +109,107 @@ class Comptes
         });
     }
 
-    /** Coordination et fonction d'un utilisateur (non administrateur). */
-    public function changerRattachement(User $acteur, User $cible, ?int $coordinationId, ?FonctionCoordination $fonction): void
+    /** Fonction et rattachement (coordination ou centre) d'un utilisateur. Administrateur uniquement. */
+    public function changerRattachement(User $acteur, User $cible, Fonction $fonction, ?int $coordinationId, ?int $centreId): void
     {
-        Gate::forUser($acteur)->authorize('update', $cible);
+        Gate::forUser($acteur)->authorize('changerRole', $cible);
 
         if ($cible->estAdmin()) {
-            throw new RegleMetierException('Un administrateur n’est rattaché à aucune coordination.');
+            throw new RegleMetierException('Un administrateur n’est rattaché à aucune coordination ni à aucun centre.');
         }
-        if ($coordinationId === null || $fonction === null) {
-            throw new RegleMetierException('Un utilisateur doit avoir une coordination et une fonction.');
-        }
+        $rattachement = $this->rattachementValide($fonction, $coordinationId, $centreId);
 
-        DB::transaction(function () use ($acteur, $cible, $coordinationId, $fonction) {
-            $avant = $cible->load('coordination')->rattachement();
-            $cible->update(['coordination_id' => Coordination::findOrFail($coordinationId)->id, 'fonction' => $fonction]);
-            $apres = $cible->load('coordination')->rattachement();
+        DB::transaction(function () use ($acteur, $cible, $rattachement) {
+            $avant = $cible->load('coordination', 'centre')->rattachement();
+            $cible->update($rattachement);
+            $apres = $cible->load('coordination', 'centre')->rattachement();
             if ($avant !== $apres) {
                 $this->journal->enregistrer(ActionJournal::CompteModifie, "{$cible->name} : {$avant} → {$apres}", acteur: $acteur);
             }
         });
+    }
+
+    /**
+     * Cohérence fonction / rattachement :
+     *  responsable, adjoint → une coordination ; directeur local → un centre ;
+     *  membre → une coordination ou un centre. Jamais les deux.
+     *
+     * @return array{fonction: Fonction, coordination_id: int|null, centre_id: int|null}
+     */
+    private function rattachementValide(Fonction $fonction, mixed $coordinationId, mixed $centreId): array
+    {
+        $coordinationId = $coordinationId ? (int) $coordinationId : null;
+        $centreId = $centreId ? (int) $centreId : null;
+
+        $erreur = match ($fonction->rattachement()) {
+            'coordination' => $coordinationId === null ? 'Choisissez la coordination.' : null,
+            'centre' => $centreId === null ? 'Choisissez le centre du directeur local.' : null,
+            default => ($coordinationId === null) === ($centreId === null) ? 'Rattachez le membre à une coordination ou à un centre (un seul).' : null,
+        };
+        if ($erreur) {
+            throw ValidationException::withMessages(['rattachement' => $erreur]);
+        }
+
+        return [
+            'fonction' => $fonction,
+            'coordination_id' => $fonction->rattachement() === 'centre' ? null : $coordinationId,
+            'centre_id' => $fonction->rattachement() === 'coordination' ? null : $centreId,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $donnees
+     * @param  array<string, mixed>  $reglesSupplementaires
+     * @return array<string, mixed>
+     */
+    private function validerIdentite(array $donnees, array $reglesSupplementaires = []): array
+    {
+        $donnees['identifiant'] = mb_strtolower(trim((string) ($donnees['identifiant'] ?? '')));
+        $donnees['name'] = trim((string) ($donnees['name'] ?? ''));
+
+        return Validator::make($donnees, [
+            'name' => ['required', 'string', 'max:255'],
+            'identifiant' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'identifiant')],
+            ...$reglesSupplementaires,
+        ], [
+            'fonction.required_if' => 'Choisissez la fonction de cet utilisateur.',
+            'identifiant.regex' => 'L’identifiant ne peut contenir que des lettres minuscules sans accent, des chiffres, des points, tirets ou soulignés.',
+            'identifiant.unique' => 'Cet identifiant existe déjà.',
+        ])->validate() + $donnees;
+    }
+
+    /**
+     * @param  array<string, mixed>  $donnees
+     * @param  array<string, mixed>  $rattachement
+     * @return array{0: User, 1: string}
+     */
+    private function enregistrer(User $acteur, array $donnees, array $rattachement): array
+    {
+        $provisoire = $this->motDePasseProvisoire();
+
+        $user = DB::transaction(function () use ($acteur, $donnees, $rattachement, $provisoire) {
+            $user = User::create([
+                'name' => $donnees['name'],
+                'identifiant' => $donnees['identifiant'],
+                'role' => $donnees['role'],
+                ...$rattachement,
+                'password' => $provisoire,
+                'actif' => true,
+                'doit_changer_mot_de_passe' => true,
+                'created_by' => $acteur->id,
+            ]);
+
+            $user->load('coordination', 'centre');
+            $this->journal->enregistrer(
+                ActionJournal::CompteCree,
+                "{$user->name} ({$user->identifiant}) · ".mb_strtolower($user->role->libelle()).($user->rattachement() ? ' · '.$user->rattachement() : ''),
+                acteur: $acteur,
+            );
+
+            return $user;
+        });
+
+        return [$user->refresh(), $provisoire];
     }
 
     public function desactiver(User $acteur, User $cible): void

@@ -17,6 +17,9 @@ enum ActionJournal: string
     case MotDePasseReinitialise = 'Mot de passe réinitialisé';
     case MotDePasseChange = 'Mot de passe changé';
     case CentreCree = 'Centre créé';
+    case CentreModifie = 'Centre modifié';
+    case EmplacementCree = 'Emplacement créé';
+    case EmplacementModifie = 'Emplacement modifié';
     case CoordinationCreee = 'Coordination créée';
 
     // Matériel

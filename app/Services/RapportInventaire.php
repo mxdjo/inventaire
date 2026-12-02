@@ -44,7 +44,7 @@ class RapportInventaire
             ->with(['justifiePar', 'verifiePar'])->get()->keyBy('materiel_id');
 
         return $inventaire->materielsDuPerimetre()
-            ->with(['centre', 'responsable'])
+            ->with(['centre', 'emplacement', 'responsable'])
             ->get()
             ->toBase()
             ->sortBy(fn (Materiel $m) => mb_strtolower(($m->responsable->name ?? 'zzz').' '.$m->designation))
@@ -54,7 +54,7 @@ class RapportInventaire
                 'centre' => $m->centre->nom,
                 'code' => $m->code,
                 'designation' => $m->designation,
-                'emplacement' => $m->emplacement,
+                'emplacement' => $m->nom_emplacement,
                 'responsable' => $m->responsable->name ?? '',
                 'quantite' => $m->quantite,
                 'etat' => $m->etat->libelle(),

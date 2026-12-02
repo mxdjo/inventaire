@@ -20,7 +20,6 @@ class MaterielFactory extends Factory
             'centre_id' => Centre::factory(),
             'type' => TypeMateriel::Mobilier,
             'designation' => fake()->randomElement(['Chaise', 'Table', 'Armoire', 'Ventilateur', 'Climatiseur', 'Imprimante']),
-            'emplacement' => fake()->randomElement(['Salle 1', 'Salle 2', 'Bureau', 'Réfectoire']),
             'responsable_id' => null,
             'quantite' => fake()->numberBetween(1, 20),
             'etat' => Etat::Bon,

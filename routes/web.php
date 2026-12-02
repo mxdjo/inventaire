@@ -6,6 +6,7 @@ use App\Http\Controllers\PhotoController;
 use App\Livewire\Accueil\TableauDeBord;
 use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
+use App\Livewire\Centres\Gestion as GestionCentres;
 use App\Livewire\Codes\Index as Codes;
 use App\Livewire\Inventaires\Detail as DetailInventaire;
 use App\Livewire\Inventaires\Index as Inventaires;
@@ -14,6 +15,7 @@ use App\Livewire\Materiels\Corbeille;
 use App\Livewire\Materiels\Creer as CreerMateriel;
 use App\Livewire\Materiels\Fiche as FicheMateriel;
 use App\Livewire\Materiels\Index as ListeMateriels;
+use App\Livewire\Membres\Index as MesMembres;
 use App\Livewire\MonMateriel\Index as MonMateriel;
 use App\Livewire\Transferts\Index as Transferts;
 use App\Livewire\Utilisateurs\Index as Utilisateurs;
@@ -32,7 +34,9 @@ Route::middleware('auth')->group(function () {
     Route::put('/mot-de-passe', [MotDePasseController::class, 'update'])->middleware('throttle:10,1')->name('mot-de-passe.update');
 
     Route::get('/centre', ChoixCentre::class)->name('centre.choix');
+    Route::get('/centres', GestionCentres::class)->name('centres.gestion');
     Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs.index');
+    Route::get('/membres', MesMembres::class)->name('membres.index');
 
     Route::get('/materiels', ListeMateriels::class)->name('materiels.index');
     Route::get('/materiels/ajouter', CreerMateriel::class)->middleware('centre')->name('materiels.create');

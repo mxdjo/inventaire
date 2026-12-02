@@ -1,10 +1,11 @@
 <div>
     <div class="mb-4">
         <h1 class="titre-page">Utilisateurs</h1>
-        <p class="discret">Comptes des administrateurs et des membres des coordinations (responsable, adjoint ou membre : mêmes droits d’utilisateur).</p>
+        <p class="discret">Administrateurs et utilisateurs. Les responsables de coordination et les directeurs locaux peuvent aussi créer jusqu’à {{ \App\Models\User::MAX_MEMBRES }} membres chacun (menu « Mes membres »).</p>
     </div>
 
     @include('partials.messages')
+    @error('rattachement') <div class="carte border-ko bg-ko-doux text-ko" role="alert">{{ $message }}</div> @enderror
 
     @if ($provisoire)
         <div class="carte border-primaire bg-doux">
@@ -38,20 +39,18 @@
                     </div>
                     @if ($role === 'responsable')
                         <div>
-                            <label for="coordination">Coordination</label>
-                            <select id="coordination" wire:model="coordination_id">
-                                <option value="">— Choisir —</option>
-                                @foreach ($coordinations as $c) <option value="{{ $c->id }}">{{ $c->nom }}</option> @endforeach
-                            </select>
-                            @error('coordination_id') <div class="erreur">{{ $message }}</div> @enderror
-                            @if ($coordinations->isEmpty()) <p class="discret mt-1">Créez d’abord une coordination (à droite).</p> @endif
-                        </div>
-                        <div>
-                            <label for="fonction">Fonction dans la coordination</label>
-                            <select id="fonction" wire:model="fonction">
+                            <label for="fonction">Fonction</label>
+                            <select id="fonction" wire:model.live="fonction">
                                 @foreach ($fonctions as $f) <option value="{{ $f->value }}">{{ $f->libelle() }}</option> @endforeach
                             </select>
                             @error('fonction') <div class="erreur">{{ $message }}</div> @enderror
+                        </div>
+                        <div>
+                            <label for="rattachement">Rattachement</label>
+                            <select id="rattachement" wire:model="rattachement">
+                                @include('livewire.utilisateurs._rattachement', ['fonctionChoisie' => $fonction, 'valeur' => $rattachement])
+                            </select>
+                            @error('rattachement') <div class="erreur">{{ $message }}</div> @enderror
                         </div>
                     @endif
                 </div>
@@ -92,7 +91,7 @@
                     @elseif ($u->doit_changer_mot_de_passe) <span class="badge-warn">mot de passe provisoire</span>
                     @endif
                     <div class="discret">
-                        {{ $u->estAdmin() ? 'Administrateur' : ($u->rattachement() ?: 'Utilisateur sans coordination') }}
+                        {{ $u->estAdmin() ? 'Administrateur' : ($u->rattachement() ?: 'Utilisateur sans rattachement') }}
                         · dernière connexion : {{ $u->derniere_connexion_at?->timezone(config('app.timezone'))->format('d/m/Y H:i') ?? 'jamais' }}
                     </div>
                 </div>
@@ -105,16 +104,15 @@
                             @endforeach
                         </select>
                         @unless ($u->estAdmin())
-                            <select class="w-auto!" wire:change="changerCoordination({{ $u->id }}, $event.target.value)" aria-label="Coordination de {{ $u->name }}">
-                                <option value="" @selected(! $u->coordination_id)>— Coordination —</option>
-                                @foreach ($coordinations as $c)
-                                    <option value="{{ $c->id }}" @selected($u->coordination_id === $c->id)>{{ $c->nom }}</option>
+                            @php($fonctionU = ($u->fonction ?? \App\Enums\Fonction::Membre)->value)
+                            @php($valeurU = \App\Livewire\Utilisateurs\Index::encoder($u))
+                            <select class="w-auto!" wire:change="changerRattachement({{ $u->id }}, $event.target.value, '{{ $valeurU }}')" aria-label="Fonction de {{ $u->name }}">
+                                @foreach ($fonctions as $f)
+                                    <option value="{{ $f->value }}" @selected($fonctionU === $f->value)>{{ $f->libelle() }}</option>
                                 @endforeach
                             </select>
-                            <select class="w-auto!" wire:change="changerFonction({{ $u->id }}, $event.target.value)" aria-label="Fonction de {{ $u->name }}">
-                                @foreach ($fonctions as $f)
-                                    <option value="{{ $f->value }}" @selected(($u->fonction ?? \App\Enums\FonctionCoordination::Membre) === $f)>{{ $f->libelle() }}</option>
-                                @endforeach
+                            <select class="w-auto! max-w-64" wire:change="changerRattachement({{ $u->id }}, '{{ $fonctionU }}', $event.target.value)" aria-label="Rattachement de {{ $u->name }}">
+                                @include('livewire.utilisateurs._rattachement', ['fonctionChoisie' => $fonctionU, 'valeur' => $valeurU])
                             </select>
                         @endunless
                     @else

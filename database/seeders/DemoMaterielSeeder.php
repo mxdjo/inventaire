@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\Materiels;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Materiel;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -34,7 +35,7 @@ class DemoMaterielSeeder extends Seeder
             $actions->creer($users['admin'], $centres[$centre], [
                 'type' => $type,
                 'designation' => $designation,
-                'emplacement' => $emplacement,
+                'emplacement_id' => Emplacement::firstOrCreate(['centre_id' => $centres[$centre]->id, 'nom' => $emplacement])->id,
                 'responsable_id' => $resp ? $users[$resp]->id : null,
                 'quantite' => $quantite,
                 'etat' => $etat,

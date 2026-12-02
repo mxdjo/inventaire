@@ -63,7 +63,7 @@
         <section class="carte mb-0">
             <h2 class="titre-section mb-2">Par centre</h2>
             @if ($centres->isEmpty())
-                <p class="discret">Aucun centre. <a class="text-primaire underline" href="{{ route('centre.choix') }}">Créer un centre</a></p>
+                <p class="discret">Aucun matériel enregistré pour l’instant.</p>
             @else
                 <div class="-mx-4 overflow-x-auto">
                     <table class="w-full text-sm">
@@ -82,6 +82,9 @@
                         </tbody>
                     </table>
                 </div>
+            @endif
+            @if ($centresVides)
+                <p class="discret mt-2"><a class="hover:underline" href="{{ route('centres.gestion') }}">{{ $centresVides }} autre(s) centre(s) sans matériel enregistré</a></p>
             @endif
         </section>
 

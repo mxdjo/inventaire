@@ -9,6 +9,7 @@ use App\Exceptions\RegleMetierException;
 use App\Livewire\Inventaires\Detail;
 use App\Livewire\MonMateriel\Index as MonMateriel;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Inventaire;
 use App\Models\InventaireLigne;
 use App\Models\Journal;
@@ -184,7 +185,8 @@ describe('gel à la clôture', function () {
         $avant = app(RapportInventaire::class)->lignes($this->inv)->map(fn ($r) => array_diff_key($r, ['ligne' => 1]))->all();
 
         $this->travel(5)->minutes();
-        app(Materiels::class)->modifier($this->saisie, $this->m, ['quantite' => 99, 'emplacement' => 'Ailleurs']);
+        $ailleurs = Emplacement::create(['centre_id' => $this->centre->id, 'nom' => 'Ailleurs']);
+        app(Materiels::class)->modifier($this->saisie, $this->m, ['quantite' => 99, 'emplacement_id' => $ailleurs->id]);
         app(Affectations::class)->affecter($this->saisie, $this->m, responsable(['name' => 'Nouveau']));
         app(Materiels::class)->supprimer($this->saisie, $this->nonTraite);
 

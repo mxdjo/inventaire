@@ -52,6 +52,7 @@ Sans données de démonstration, créez le premier administrateur avec `php arti
 | `./vendor/bin/phpstan analyse` | Analyse statique (Larastan) |
 | `npm run dev` | Assets en mode développement |
 | `php artisan eck:creer-admin` | Créer un administrateur |
+| `php artisan eck:referentiel` | Ajouter les centres ECK et emplacements de référence manquants (sans doublon) |
 | `php artisan backup:run` | Sauvegarde immédiate (base + photos) |
 | `php artisan eck:restaurer <archive.zip> --base=<nom>` | Restaurer une sauvegarde dans une autre base |
 | `php artisan eck:tester-sauvegarde` | Sauvegarde, restauration de contrôle et comparaison |

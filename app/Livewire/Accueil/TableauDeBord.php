@@ -51,12 +51,14 @@ class TableauDeBord extends Component
             ],
             'inventaire' => $inventaire,
             'stats' => $inventaire ? $rapport->statistiques($rapport->lignes($inventaire)) : null,
-            'centres' => Centre::orderBy('nom')->get()->map(fn (Centre $c) => [
+            // Seuls les centres qui ont du matériel ; les autres sont simplement comptés.
+            'centres' => Centre::whereIn('id', $parCentre->keys())->orderBy('nom')->get()->map(fn (Centre $c) => [
                 'centre' => $c,
                 'articles' => (int) ($parCentre[$c->id]->articles ?? 0),
                 'pasBons' => (int) ($parCentre[$c->id]->pas_bons ?? 0),
                 'nonAffectes' => (int) ($parCentre[$c->id]->non_affectes ?? 0),
             ]),
+            'centresVides' => Centre::whereNotIn('id', $parCentre->keys())->count(),
             'alertes' => Journal::alertes()->orderByDesc('id')->limit(6)->get(),
         ];
     }

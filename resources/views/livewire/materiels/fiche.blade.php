@@ -17,7 +17,7 @@
                     <x-etat :etat="$m->etat" />
                 </div>
                 <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-                    <dt class="text-discret">Emplacement</dt><dd>{{ $m->emplacement }}</dd>
+                    <dt class="text-discret">Emplacement</dt><dd>{{ $m->nom_emplacement ?: '—' }}</dd>
                     <dt class="text-discret">Responsable</dt><dd>{{ $m->responsable?->name ?? 'Non affecté' }}</dd>
                     <dt class="text-discret">Acquisition</dt><dd>{{ $m->date_acquisition?->format('d/m/Y') ?? '—' }}</dd>
                     <dt class="text-discret">Enregistré</dt><dd>par {{ $m->auteur->name }} le {{ $m->created_at->timezone(config('app.timezone'))->format('d/m/Y à H:i') }}</dd>
@@ -71,8 +71,11 @@
                     </div>
                     <div>
                         <label for="e-emp">Emplacement</label>
-                        <input id="e-emp" wire:model="form.emplacement">
-                        @error('emplacement') <div class="erreur">{{ $message }}</div> @enderror
+                        <select id="e-emp" wire:model="form.emplacement_id">
+                            <option value="">— Aucun —</option>
+                            @foreach ($emplacements as $e) <option value="{{ $e->id }}">{{ $e->nom }}</option> @endforeach
+                        </select>
+                        @error('emplacement_id') <div class="erreur">{{ $message }}</div> @enderror
                     </div>
                     <div>
                         <label for="e-qte">Quantité</label>

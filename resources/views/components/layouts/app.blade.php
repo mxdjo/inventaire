@@ -13,7 +13,7 @@
         $liens = $moi->estAdmin()
             ? [
                 'accueil' => ['Accueil', 'accueil', ['accueil']],
-                'materiels.index' => ['Matériel', 'boite', ['materiels.*', 'affectations.*', 'codes.*']],
+                'materiels.index' => ['Matériel', 'boite', ['materiels.*', 'affectations.*', 'codes.*', 'centres.gestion']],
                 'inventaires.index' => ['Inventaires', 'presse', ['inventaires.*']],
                 'transferts.index' => ['Transferts', 'echange', ['transferts.*']],
                 'journal.index' => ['Journal', 'journal', ['journal.*']],
@@ -25,6 +25,9 @@
                 'transferts.index' => ['Transferts', 'echange', ['transferts.*']],
                 'journal.index' => ['Journal', 'journal', ['journal.*']],
             ];
+        if (! $moi->estAdmin() && $moi->peutGererMembres()) {
+            $liens['membres.index'] = ['Mes membres', 'utilisateurs', ['membres.*']];
+        }
         $liens = array_filter($liens, fn ($l, $route) => Route::has($route), ARRAY_FILTER_USE_BOTH);
     }
     $actif = fn (array $motifs) => request()->routeIs(...$motifs);

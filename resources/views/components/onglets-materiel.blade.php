@@ -6,6 +6,7 @@
         'materiels.index' => ['Liste', 'boite'],
         'materiels.create' => ['Ajouter', 'plus'],
         'affectations.index' => ['Affectations', 'lien'],
+        'centres.gestion' => ['Centres', 'lieu'],
         'codes.generer' => ['Codes', 'code'],
         'materiels.corbeille' => ['Corbeille', 'corbeille'],
     ];

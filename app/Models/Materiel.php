@@ -6,6 +6,7 @@ use App\Enums\Etat;
 use App\Enums\TypeMateriel;
 use Database\Factories\MaterielFactory;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +20,9 @@ use Illuminate\Support\Carbon;
  * @property int $centre_id
  * @property TypeMateriel $type
  * @property string $designation
- * @property string $emplacement
+ * @property int|null $emplacement_id
+ * @property-read string $nom_emplacement
+ * @property-read Emplacement|null $emplacement
  * @property int|null $responsable_id
  * @property int $quantite
  * @property Etat $etat
@@ -45,7 +48,7 @@ class Materiel extends Model
     public const DELAI_RENOMMAGE_MINUTES = 60;
 
     protected $fillable = [
-        'centre_id', 'type', 'designation', 'emplacement', 'responsable_id', 'quantite',
+        'centre_id', 'type', 'designation', 'emplacement_id', 'responsable_id', 'quantite',
         'etat', 'observations', 'date_acquisition', 'photo_path', 'code', 'enregistre_par',
     ];
 
@@ -62,6 +65,17 @@ class Materiel extends Model
     public function centre(): BelongsTo
     {
         return $this->belongsTo(Centre::class);
+    }
+
+    public function emplacement(): BelongsTo
+    {
+        return $this->belongsTo(Emplacement::class);
+    }
+
+    /** Nom de l'emplacement, ou chaîne vide (immobilier sans emplacement). */
+    protected function nomEmplacement(): Attribute
+    {
+        return Attribute::get(fn () => $this->emplacement->nom ?? '');
     }
 
     public function responsable(): BelongsTo
@@ -127,9 +141,10 @@ class Materiel extends Model
         }
         $motif = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $texte).'%';
         $query->where(function (Builder $q) use ($motif) {
-            foreach (['designation', 'emplacement', 'code', 'observations'] as $colonne) {
+            foreach (['designation', 'code', 'observations'] as $colonne) {
                 $q->orWhereRaw("unaccent(coalesce({$colonne}, '')) ILIKE unaccent(?)", [$motif]);
             }
+            $q->orWhereHas('emplacement', fn (Builder $e) => $e->whereRaw('unaccent(nom) ILIKE unaccent(?)', [$motif]));
             $q->orWhereHas('responsable', fn (Builder $r) => $r->whereRaw('unaccent(name) ILIKE unaccent(?)', [$motif]));
         });
     }

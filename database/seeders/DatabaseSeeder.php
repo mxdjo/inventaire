@@ -2,7 +2,7 @@
 
 namespace Database\Seeders;
 
-use App\Enums\FonctionCoordination;
+use App\Enums\Fonction;
 use App\Enums\Role;
 use App\Models\Centre;
 use App\Models\Coordination;
@@ -16,7 +16,7 @@ use RuntimeException;
  *
  * Comptes de démonstration (mot de passe : demo12345) :
  *   admin, admin2 (administrateurs), awa (responsable de la coordination Jeunesse),
- *   koffi (adjoint de la coordination Logistique).
+ *   koffi (adjoint de la coordination Logistique), diallo (directeur local de la Palmeraie).
  */
 class DatabaseSeeder extends Seeder
 {
@@ -32,8 +32,8 @@ class DatabaseSeeder extends Seeder
         $comptes = [
             ['admin', 'Admin Démo', Role::Admin, null, null],
             ['admin2', 'Second Admin Démo', Role::Admin, null, null],
-            ['awa', 'Awa Koné', Role::Responsable, $jeunesse, FonctionCoordination::Responsable],
-            ['koffi', 'Koffi Yao', Role::Responsable, $logistique, FonctionCoordination::Adjoint],
+            ['awa', 'Awa Koné', Role::Responsable, $jeunesse, Fonction::Responsable],
+            ['koffi', 'Koffi Yao', Role::Responsable, $logistique, Fonction::Adjoint],
         ];
         $users = [];
         foreach ($comptes as [$identifiant, $nom, $role, $coordination, $fonction]) {
@@ -47,10 +47,18 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        $centres = [];
-        foreach ([['Centre ECK de la Palmeraie', 'PALM'], ['Centre ECK de Cocody', 'COCO']] as [$nom, $code]) {
-            $centres[$code] = Centre::firstOrCreate(['nom' => $nom], ['code_court' => $code, 'created_by' => $users['admin']->id]);
-        }
+        // Référentiel réel (25 centres, emplacements de la Palmeraie).
+        $this->command?->callSilent('eck:referentiel');
+        $centres = ['PALM' => Centre::where('code_court', 'PALM')->firstOrFail(), 'COCO' => Centre::where('code_court', 'COCO')->firstOrFail()];
+
+        $users['diallo'] = User::firstOrCreate(['identifiant' => 'diallo'], [
+            'name' => 'Moussa Diallo',
+            'role' => Role::Responsable,
+            'centre_id' => $centres['PALM']->id,
+            'fonction' => Fonction::DirecteurLocal,
+            'password' => 'demo12345',
+            'doit_changer_mot_de_passe' => false,
+        ]);
 
         $this->call(DemoMaterielSeeder::class, parameters: ['users' => $users, 'centres' => $centres]);
     }

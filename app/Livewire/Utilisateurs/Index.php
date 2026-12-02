@@ -4,9 +4,10 @@ namespace App\Livewire\Utilisateurs;
 
 use App\Actions\Comptes;
 use App\Actions\Coordinations;
-use App\Enums\FonctionCoordination;
+use App\Enums\Fonction;
 use App\Enums\Role;
 use App\Livewire\Concerns\AvecMessages;
+use App\Models\Centre;
 use App\Models\Coordination;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -25,9 +26,10 @@ class Index extends Component
 
     public string $role = 'responsable';
 
-    public string $coordination_id = '';
-
     public string $fonction = 'membre';
+
+    /** « co:ID » pour une coordination, « ce:ID » pour un centre. */
+    public string $rattachement = '';
 
     public string $nouvelleCoordination = '';
 
@@ -49,15 +51,15 @@ class Index extends Component
             'name' => $this->name,
             'identifiant' => $this->identifiant,
             'role' => $this->role,
-            'coordination_id' => $this->coordination_id === '' ? null : (int) $this->coordination_id,
             'fonction' => $this->fonction,
+            ...self::decoder($this->rattachement),
         ]), 'Utilisateur créé.') ?? [null, null];
 
         if ($user) {
             $this->provisoire = $mdp;
             $this->provisoirePour = "{$user->name} ({$user->identifiant})";
-            // La coordination est conservée : on crée souvent plusieurs comptes d'une même coordination.
-            $this->reset('name', 'identifiant', 'fonction');
+            // Le rattachement est conservé : on crée souvent plusieurs comptes d'une même coordination.
+            $this->reset('name', 'identifiant');
         }
     }
 
@@ -71,20 +73,32 @@ class Index extends Component
         $c = $this->tenter(fn () => $coordinations->creer(Auth::user(), $this->nouvelleCoordination), 'Coordination créée.');
         if ($c) {
             $this->nouvelleCoordination = '';
-            $this->coordination_id = (string) $c->id;
+            $this->rattachement = 'co:'.$c->id;
         }
     }
 
-    public function changerCoordination(Comptes $comptes, int $id, string $coordinationId): void
+    /** Fonction et rattachement d'un compte existant (administrateur). */
+    public function changerRattachement(Comptes $comptes, int $id, string $fonction, string $rattachement): void
     {
         $cible = User::findOrFail($id);
-        $this->tenter(fn () => $comptes->changerRattachement(Auth::user(), $cible, $coordinationId === '' ? null : (int) $coordinationId, $cible->fonction ?? FonctionCoordination::Membre), 'Coordination modifiée.');
+        $r = self::decoder($rattachement);
+        $this->tenter(fn () => $comptes->changerRattachement(Auth::user(), $cible, Fonction::from($fonction), $r['coordination_id'], $r['centre_id']), 'Rattachement modifié.');
     }
 
-    public function changerFonction(Comptes $comptes, int $id, string $fonction): void
+    /** @return array{coordination_id: int|null, centre_id: int|null} */
+    public static function decoder(string $valeur): array
     {
-        $cible = User::findOrFail($id);
-        $this->tenter(fn () => $comptes->changerRattachement(Auth::user(), $cible, $cible->coordination_id, FonctionCoordination::from($fonction)), 'Fonction modifiée.');
+        [$type, $id] = array_pad(explode(':', $valeur, 2), 2, null);
+
+        return [
+            'coordination_id' => $type === 'co' ? (int) $id : null,
+            'centre_id' => $type === 'ce' ? (int) $id : null,
+        ];
+    }
+
+    public static function encoder(User $u): string
+    {
+        return $u->coordination_id ? 'co:'.$u->coordination_id : ($u->centre_id ? 'ce:'.$u->centre_id : '');
     }
 
     public function desactiver(Comptes $comptes, int $id): void
@@ -120,7 +134,7 @@ class Index extends Component
 
     public function render()
     {
-        $requete = User::query()->with('coordination')->orderBy('role')->orderBy('name');
+        $requete = User::query()->with('coordination', 'centre')->orderBy('role')->orderBy('name');
         if ($this->voirSupprimes) {
             $requete->withTrashed();
         }
@@ -128,7 +142,8 @@ class Index extends Component
         return view('livewire.utilisateurs.index', [
             'utilisateurs' => $requete->get(),
             'roles' => Role::cases(),
-            'fonctions' => FonctionCoordination::cases(),
+            'fonctions' => Fonction::cases(),
+            'centres' => Centre::orderBy('nom')->get(),
             'coordinations' => Coordination::withCount(['utilisateurs' => fn ($q) => $q->where('actif', true)])->orderBy('nom')->get(),
         ]);
     }

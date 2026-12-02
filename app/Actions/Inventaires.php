@@ -204,7 +204,7 @@ class Inventaires
                     fige_centre = c.nom,
                     fige_type = m.type,
                     fige_designation = m.designation,
-                    fige_emplacement = m.emplacement,
+                    fige_emplacement = e.nom,
                     fige_responsable_id = m.responsable_id,
                     fige_responsable_nom = u.name,
                     fige_quantite = m.quantite,
@@ -217,6 +217,7 @@ class Inventaires
                 FROM materiels m
                 JOIN centres c ON c.id = m.centre_id
                 LEFT JOIN users u ON u.id = m.responsable_id
+                LEFT JOIN emplacements e ON e.id = m.emplacement_id
                 WHERE l.inventaire_id = ? AND m.id = l.materiel_id
             SQL, [$maintenant, $maintenant, $inventaire->id]);
 

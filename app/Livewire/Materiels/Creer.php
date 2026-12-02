@@ -2,12 +2,14 @@
 
 namespace App\Livewire\Materiels;
 
+use App\Actions\Emplacements;
 use App\Actions\Materiels;
 use App\Enums\Etat;
 use App\Enums\TypeMateriel;
 use App\Livewire\Concerns\AvecMessages;
 use App\Models\Centre;
 use App\Models\Designation;
+use App\Models\Emplacement;
 use App\Models\Materiel;
 use App\Models\User;
 use App\Support\CentreDeTravail;
@@ -35,7 +37,11 @@ class Creer extends Component
 
     public string $designation = '';
 
-    public string $emplacement = '';
+    public string $emplacement_id = '';
+
+    public string $nouvelEmplacement = '';
+
+    public bool $ajoutEmplacement = false;
 
     public string $responsable_id = '';
 
@@ -87,6 +93,17 @@ class Creer extends Component
         unset($this->suggestions);
     }
 
+    /** Ajout rapide d'un emplacement manquant, sans quitter la saisie. */
+    public function ajouterEmplacement(Emplacements $emplacements): void
+    {
+        $e = $this->tenter(fn () => $emplacements->creer(Auth::user(), $this->centre, $this->nouvelEmplacement), 'Emplacement ajouté.');
+        if ($e) {
+            $this->emplacement_id = (string) $e->id;
+            $this->nouvelEmplacement = '';
+            $this->ajoutEmplacement = false;
+        }
+    }
+
     public function updatedPhotos(): void
     {
         $this->validate(['photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240']], [], ['photos.*' => 'photo']);
@@ -100,7 +117,7 @@ class Creer extends Component
         $materiel = $this->tenter(fn () => $materiels->creer(Auth::user(), $this->centre, [
             'type' => $this->type,
             'designation' => $this->designation,
-            'emplacement' => $this->emplacement,
+            'emplacement_id' => $this->emplacement_id,
             'responsable_id' => $this->responsable_id,
             'quantite' => $this->quantite,
             'etat' => $this->etat,
@@ -122,6 +139,7 @@ class Creer extends Component
             'types' => TypeMateriel::cases(),
             'etats' => Etat::choix(),
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(),
+            'emplacements' => Emplacement::where('centre_id', $this->centre->id)->orderBy('nom')->get(),
             'dernier' => $this->dernierId ? Materiel::find($this->dernierId) : null,
         ]);
     }

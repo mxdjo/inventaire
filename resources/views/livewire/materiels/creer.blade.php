@@ -19,7 +19,7 @@
             <div class="grid gap-x-4 sm:grid-cols-[1fr_2fr]">
                 <div>
                     <label for="type">Type</label>
-                    <select id="type" wire:model="type">
+                    <select id="type" wire:model.live="type">
                         @foreach ($types as $t) <option value="{{ $t->value }}">{{ $t->libelle() }}</option> @endforeach
                     </select>
                 </div>
@@ -54,9 +54,22 @@
             <p class="discret">Ces champs sont conservés d’un article à l’autre.</p>
             <div class="grid gap-x-4 sm:grid-cols-2">
                 <div>
-                    <label for="emplacement">Emplacement</label>
-                    <input id="emplacement" wire:model="emplacement" placeholder="ex. Salle de réunion" required>
-                    @error('emplacement') <div class="erreur">{{ $message }}</div> @enderror
+                    <label for="emplacement">Emplacement <span class="font-normal">{{ $type === 'immobilier' ? '(facultatif pour l’immobilier)' : '' }}</span></label>
+                    <div class="flex gap-2">
+                        <select id="emplacement" wire:model="emplacement_id">
+                            <option value="">— Choisir —</option>
+                            @foreach ($emplacements as $e) <option value="{{ $e->id }}">{{ $e->nom }}</option> @endforeach
+                        </select>
+                        <button type="button" class="btn flex-none px-2.5" wire:click="$toggle('ajoutEmplacement')" title="Ajouter un emplacement" aria-label="Ajouter un emplacement"><x-icone nom="plus" classe="size-4" /></button>
+                    </div>
+                    @if ($ajoutEmplacement)
+                        <div class="mt-2 flex gap-2">
+                            <input wire:model="nouvelEmplacement" placeholder="Nouvel emplacement de {{ $centre->nom }}" aria-label="Nom du nouvel emplacement" wire:keydown.enter.prevent="ajouterEmplacement">
+                            <button type="button" class="btn flex-none" wire:click="ajouterEmplacement">Ajouter</button>
+                        </div>
+                        @error('nom') <div class="erreur">{{ $message }}</div> @enderror
+                    @endif
+                    @error('emplacement_id') <div class="erreur">{{ $message }}</div> @enderror
                 </div>
                 <div>
                     <label for="responsable">Responsable</label>

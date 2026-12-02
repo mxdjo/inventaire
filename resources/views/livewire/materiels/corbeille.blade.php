@@ -10,7 +10,7 @@
         <div class="carte flex flex-wrap items-center gap-2" wire:key="c{{ $m->id }}">
             <div class="flex-1">
                 <b>{{ $m->designation }}</b> × {{ $m->quantite }} @if ($m->code) <span class="puce font-mono">{{ $m->code }}</span> @endif
-                <div class="discret">{{ $m->centre->nom }} · {{ $m->emplacement }} · supprimé le {{ $m->deleted_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</div>
+                <div class="discret">{{ $m->centre->nom }} · {{ $m->nom_emplacement ?: '—' }} · supprimé le {{ $m->deleted_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }}</div>
             </div>
             <button class="btn" wire:click="restaurer({{ $m->id }})">Restaurer</button>
         </div>

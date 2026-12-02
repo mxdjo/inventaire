@@ -5,6 +5,7 @@ use App\Actions\Materiels;
 use App\Enums\TypeMateriel;
 use App\Livewire\Codes\Index;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Journal;
 use App\Models\Materiel;
 use App\Services\Codes\CodeGenerator;
@@ -87,13 +88,13 @@ test('génération réservée aux administrateurs', function () {
 
 test('attribution automatique à l’enregistrement si activée', function () {
     config(['codes.auto_a_la_creation' => true]);
-    $m = app(Materiels::class)->creer($this->admin, $this->palm, ['type' => 'mobilier', 'designation' => 'Banc', 'emplacement' => 'Cour', 'quantite' => 1, 'etat' => 'bon']);
+    $m = app(Materiels::class)->creer($this->admin, $this->palm, ['type' => 'mobilier', 'designation' => 'Banc', 'emplacement_id' => Emplacement::firstOrCreate(['centre_id' => $this->palm->id, 'nom' => 'Cour'])->id, 'quantite' => 1, 'etat' => 'bon']);
 
     expect($m->code)->toBe('PALM-MOB-0001');
 });
 
 test('pas d’attribution automatique par défaut', function () {
-    $m = app(Materiels::class)->creer($this->admin, $this->palm, ['type' => 'mobilier', 'designation' => 'Banc', 'emplacement' => 'Cour', 'quantite' => 1, 'etat' => 'bon']);
+    $m = app(Materiels::class)->creer($this->admin, $this->palm, ['type' => 'mobilier', 'designation' => 'Banc', 'emplacement_id' => Emplacement::firstOrCreate(['centre_id' => $this->palm->id, 'nom' => 'Cour'])->id, 'quantite' => 1, 'etat' => 'bon']);
 
     expect($m->code)->toBeNull();
 });

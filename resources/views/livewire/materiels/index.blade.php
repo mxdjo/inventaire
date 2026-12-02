@@ -148,7 +148,7 @@
                                 </td>
                                 <td class="px-3 py-2 font-mono text-xs">{{ $m->code ?? '—' }}</td>
                                 @if ($tousCentres) <td class="px-3 py-2">{{ $m->centre->nom }}</td> @endif
-                                <td class="px-3 py-2">{{ $m->emplacement }}</td>
+                                <td class="px-3 py-2">{{ $m->nom_emplacement ?: '—' }}</td>
                                 <td class="px-3 py-2">{!! $m->responsable ? e($m->responsable->name) : '<span class="badge-warn">Non affecté</span>' !!}</td>
                                 <td class="px-3 py-2 text-right tabular-nums">{{ $m->quantite }}</td>
                                 <td class="px-4 py-2"><x-etat :etat="$m->etat" /></td>
@@ -173,7 +173,7 @@
                             <span class="font-medium">{{ $m->designation }} <span class="text-discret">× {{ $m->quantite }}</span></span>
                             <x-etat :etat="$m->etat" class="mr-0 flex-none" />
                         </span>
-                        <span class="discret block truncate">{{ $m->emplacement }}@if ($tousCentres) · {{ $m->centre->nom }}@endif</span>
+                        <span class="discret block truncate">{{ $m->nom_emplacement ?: '—' }}@if ($tousCentres) · {{ $m->centre->nom }}@endif</span>
                         <span class="mt-1 block text-xs">
                             @if ($m->code) <span class="puce font-mono">{{ $m->code }}</span> @endif
                             @if ($m->responsable) <span class="text-discret">{{ $m->responsable->name }}</span> @else <span class="badge-warn">Non affecté</span> @endif

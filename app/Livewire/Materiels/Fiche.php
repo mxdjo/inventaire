@@ -6,6 +6,7 @@ use App\Actions\Affectations;
 use App\Actions\Materiels;
 use App\Enums\TypeMateriel;
 use App\Livewire\Concerns\ActionsSurMateriel;
+use App\Models\Emplacement;
 use App\Models\Materiel;
 use App\Models\Transfert;
 use App\Models\User;
@@ -69,7 +70,7 @@ class Fiche extends Component
         $m = $this->materiel;
         $this->form = [
             'type' => $m->type->value,
-            'emplacement' => $m->emplacement,
+            'emplacement_id' => (string) ($m->emplacement_id ?? ''),
             'quantite' => $m->quantite,
             'observations' => (string) $m->observations,
             'date_acquisition' => $m->date_acquisition?->toDateString() ?? '',
@@ -115,12 +116,13 @@ class Fiche extends Component
 
     public function render()
     {
-        $this->materiel->refresh()->load(['centre', 'responsable', 'auteur', 'affectations.a', 'affectations.de', 'affectations.auteur']);
+        $this->materiel->refresh()->load(['centre', 'emplacement', 'responsable', 'auteur', 'affectations.a', 'affectations.de', 'affectations.auteur']);
 
         return view('livewire.materiels.fiche', [
             'm' => $this->materiel,
             'journal' => $this->materiel->journal()->limit(200)->get(),
             'types' => TypeMateriel::cases(),
+            'emplacements' => Emplacement::where('centre_id', $this->materiel->centre_id)->orderBy('nom')->get(),
             'utilisateurs' => Auth::user()->estAdmin() ? User::where('actif', true)->orderBy('name')->get() : collect(),
             'transfertsEnAttente' => Transfert::enAttente()->where('materiel_id', $this->materiel->id)->with('destinataire')->get()->keyBy('materiel_id'),
             'destinataires' => User::where('actif', true)->where('id', '!=', Auth::id())->orderBy('name')->get(),

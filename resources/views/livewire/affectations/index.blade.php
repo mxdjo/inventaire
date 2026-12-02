@@ -18,7 +18,7 @@
                 <div class="border-t border-bordure py-2" wire:key="d{{ $m->id }}">
                     <a class="font-semibold hover:underline" href="{{ route('materiels.show', $m) }}">{{ $m->designation }}</a> × {{ $m->quantite }}
                     @if ($m->code) <span class="puce font-mono">{{ $m->code }}</span> @endif
-                    <span class="discret">{{ $m->centre->nom }} · {{ $m->emplacement }}</span>
+                    <span class="discret">{{ $m->centre->nom }} · {{ $m->nom_emplacement ?: '—' }}</span>
                     <x-etat :etat="$m->etat" />
                 </div>
             @endforeach
@@ -37,7 +37,7 @@
             <div class="flex flex-wrap items-center gap-2 border-t border-bordure py-2" wire:key="a{{ $m->id }}">
                 <div class="min-w-48 flex-1">
                     <a class="font-semibold hover:underline" href="{{ route('materiels.show', $m) }}">{{ $m->designation }}</a> × {{ $m->quantite }}
-                    <span class="discret">{{ $m->emplacement }}@if ($m->code) · {{ $m->code }}@endif</span>
+                    <span class="discret">{{ $m->nom_emplacement ?: '—' }}@if ($m->code) · {{ $m->code }}@endif</span>
                 </div>
                 <select class="sm:w-64!" wire:change="affecter({{ $m->id }}, $event.target.value)" aria-label="Responsable de {{ $m->designation }}">
                     <option value="">— Non affecté —</option>

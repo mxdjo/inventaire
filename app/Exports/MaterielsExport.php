@@ -15,7 +15,7 @@ class MaterielsExport extends ExportEck implements FromQuery
 
     public function query(): Builder
     {
-        return $this->requete->clone()->with(['centre', 'responsable.coordination', 'auteur', 'derniereAffectation', 'derniereLigne.inventaire']);
+        return $this->requete->clone()->with(['centre', 'emplacement', 'responsable.coordination', 'auteur', 'derniereAffectation', 'derniereLigne.inventaire']);
     }
 
     public function title(): string
@@ -37,7 +37,7 @@ class MaterielsExport extends ExportEck implements FromQuery
             $m->centre->nom,
             $m->type->libelle(),
             $m->designation,
-            $m->emplacement,
+            $m->nom_emplacement,
             $m->responsable->name ?? '',
             $m->responsable?->estAdmin() ? 'Administration' : ($m->responsable->coordination->nom ?? ''),
             $m->quantite,

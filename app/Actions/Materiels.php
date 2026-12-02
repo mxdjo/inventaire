@@ -8,6 +8,7 @@ use App\Enums\TypeMateriel;
 use App\Exceptions\RegleMetierException;
 use App\Models\Affectation;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Materiel;
 use App\Models\User;
 use App\Services\Codes\CodeGenerator;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Opérations sur le matériel. Chaque méthode vérifie les droits (Policy),
@@ -36,7 +38,8 @@ class Materiels
         return [
             'type' => ['required', Rule::enum(TypeMateriel::class)],
             'designation' => ['required', 'string', 'max:255'],
-            'emplacement' => ['required', 'string', 'max:255'],
+            // Obligatoire pour le mobilier ; facultatif pour l'immobilier (bâtiment, forage…).
+            'emplacement_id' => ['nullable', 'required_if:type,mobilier', 'integer', Rule::exists('emplacements', 'id')],
             'responsable_id' => ['nullable', 'integer', Rule::exists('users', 'id')->where('actif', true)->whereNull('deleted_at')],
             'quantite' => ['required', 'integer', 'min:1', 'max:100000'],
             'etat' => ['required', Rule::enum(Etat::class)],
@@ -51,7 +54,8 @@ class Materiels
         Gate::forUser($acteur)->authorize('create', Materiel::class);
 
         $donnees = $this->nettoyer($donnees);
-        $valides = Validator::make($donnees, self::regles(), [], self::attributs())->validate();
+        $valides = Validator::make($donnees, self::regles(), self::messages(), self::attributs())->validate();
+        $this->verifierEmplacement($valides['emplacement_id'] ?? null, $centre->id);
 
         $chemin = $photo ? $this->photos->enregistrer($photo) : null;
 
@@ -63,7 +67,7 @@ class Materiels
                     'photo_path' => $chemin,
                     'enregistre_par' => $acteur->id,
                 ]);
-                $materiel->refresh()->load('centre', 'responsable');
+                $materiel->refresh()->load('centre', 'responsable', 'emplacement');
 
                 $responsable = $materiel->responsable;
                 if ($responsable) {
@@ -78,7 +82,7 @@ class Materiels
 
                 $this->journal->enregistrer(
                     ActionJournal::Creation,
-                    "Quantité {$materiel->quantite} · {$materiel->emplacement}".($responsable ? " · affecté à {$responsable->name}" : ''),
+                    "Quantité {$materiel->quantite}".($materiel->nom_emplacement ? " · {$materiel->nom_emplacement}" : '').($responsable ? " · affecté à {$responsable->name}" : ''),
                     $materiel,
                     $responsable,
                     acteur: $acteur,
@@ -143,9 +147,18 @@ class Materiels
     {
         Gate::forUser($acteur)->authorize('update', $materiel);
 
-        $champs = ['type', 'emplacement', 'quantite', 'observations', 'date_acquisition'];
+        $champs = ['type', 'emplacement_id', 'quantite', 'observations', 'date_acquisition'];
         $donnees = array_intersect_key($this->nettoyer($donnees), array_flip($champs));
-        $valides = Validator::make($donnees, array_intersect_key(self::regles(), $donnees), [], self::attributs())->validate();
+        $regles = array_intersect_key(self::regles(), $donnees);
+        if (isset($regles['emplacement_id'])) {
+            // Le type peut ne pas être modifié : la règle « obligatoire pour le mobilier » s'applique au type final.
+            $donnees['type'] ??= $materiel->type->value;
+            $regles['type'] = self::regles()['type'];
+        }
+        $valides = Validator::make($donnees, $regles, self::messages(), self::attributs())->validate();
+        if (array_key_exists('emplacement_id', $valides)) {
+            $this->verifierEmplacement($valides['emplacement_id'], $materiel->centre_id);
+        }
 
         $chemin = $photo ? $this->photos->enregistrer($photo) : null;
 
@@ -160,6 +173,11 @@ class Materiels
             $modifs = [];
             foreach ($materiel->getDirty() as $champ => $valeur) {
                 $avant = $materiel->getOriginal($champ);
+                if ($champ === 'emplacement_id') {
+                    // Noms plutôt qu'identifiants, pour un journal lisible.
+                    $avant = $avant ? Emplacement::find($avant)?->nom : null;
+                    $valeur = $valeur ? Emplacement::find($valeur)?->nom : null;
+                }
                 $modifs[$champ] = [
                     'avant' => $avant instanceof \BackedEnum ? $avant->value : ($avant instanceof \DateTimeInterface ? $avant->format('Y-m-d') : $avant),
                     'apres' => $valeur,
@@ -266,12 +284,12 @@ class Materiels
      */
     private function nettoyer(array $donnees): array
     {
-        foreach (['designation', 'emplacement', 'observations'] as $champ) {
+        foreach (['designation', 'observations'] as $champ) {
             if (isset($donnees[$champ]) && is_string($donnees[$champ])) {
                 $donnees[$champ] = trim($donnees[$champ]);
             }
         }
-        foreach (['responsable_id', 'date_acquisition', 'observations'] as $champ) {
+        foreach (['responsable_id', 'emplacement_id', 'date_acquisition', 'observations'] as $champ) {
             if (array_key_exists($champ, $donnees) && $donnees[$champ] === '') {
                 $donnees[$champ] = null;
             }
@@ -280,13 +298,27 @@ class Materiels
         return $donnees;
     }
 
+    /** L'emplacement doit appartenir au centre de l'article. */
+    private function verifierEmplacement(mixed $emplacementId, int $centreId): void
+    {
+        if ($emplacementId && ! Emplacement::whereKey($emplacementId)->where('centre_id', $centreId)->exists()) {
+            throw ValidationException::withMessages(['emplacement_id' => 'Cet emplacement n’appartient pas au centre de l’article.']);
+        }
+    }
+
+    /** @return array<string, string> */
+    public static function messages(): array
+    {
+        return ['emplacement_id.required_if' => 'L’emplacement est obligatoire pour du mobilier.'];
+    }
+
     /** @return array<string, string> */
     public static function attributs(): array
     {
         return [
             'type' => 'type',
             'designation' => 'désignation',
-            'emplacement' => 'emplacement',
+            'emplacement_id' => 'emplacement',
             'responsable_id' => 'responsable',
             'quantite' => 'quantité',
             'etat' => 'état',
