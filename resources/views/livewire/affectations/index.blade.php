@@ -1,4 +1,6 @@
 <div>
+    <x-onglets-materiel actif="affectations.index" />
+
     @include('partials.messages')
 
     <div class="carte">

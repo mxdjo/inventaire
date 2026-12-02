@@ -1,4 +1,6 @@
 <div class="pb-24 md:pb-0">
+    <x-onglets-materiel actif="materiels.create" />
+
     <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
         <div>
             <h1 class="titre-page">Ajouter du matériel</h1>

@@ -1,4 +1,6 @@
 <div>
+    <x-onglets-materiel actif="codes.generer" />
+
     @include('partials.messages')
 
     <div class="carte">

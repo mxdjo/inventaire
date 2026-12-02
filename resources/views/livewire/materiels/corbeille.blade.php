@@ -1,4 +1,6 @@
 <div>
+    <x-onglets-materiel actif="materiels.corbeille" />
+
     @include('partials.messages')
     <div class="carte">
         <h2 class="text-lg font-semibold">Corbeille</h2>

@@ -19,20 +19,24 @@
 }
 
 /*
- * Jetons de couleur. Pour appliquer la charte ECK, il suffit de modifier
- * --pr (couleur principale), --pr-fonce et --accent ci-dessous.
+ * Jetons de couleur, charte ECK : bleu tirant vers le ciel et or du logo.
+ *  --pr     : bleu des boutons et liens (contraste 4,85:1 avec le blanc, WCAG AA)
+ *  --ciel   : bleu ciel décoratif (fonds, icônes)
+ *  --accent : or du logo, décoratif (soulignés, filets) ; --or-texte pour l'or en texte
  */
 :root {
-    --bg: #f5f7fa; --card: #ffffff; --tx: #18212f; --mut: #5f6b7a; --bd: #e2e6ec; --bd-fort: #cfd5de;
-    --pr: #1d6fb8; --pr-fonce: #155a96; --prt: #ffffff; --soft: #eaf2fa; --accent: #f2a81d;
-    --ok: #18794e; --ok-doux: #e6f4ec; --ko: #b42318; --ko-doux: #fdecea; --warn: #9a6700; --warn-doux: #fff6dd;
+    --bg: #f4f8fc; --card: #ffffff; --tx: #16222f; --mut: #5b6b7c; --bd: #dfe7ef; --bd-fort: #c9d5e1;
+    --pr: #1b76b8; --pr-fonce: #155f95; --prt: #ffffff; --ciel: #2b8fd6; --soft: #e6f2fb;
+    --accent: #d4af37; --or-doux: #fbf4dc; --or-texte: #8a6a0a;
+    --ok: #18794e; --ok-doux: #e6f4ec; --ko: #b42318; --ko-doux: #fdecea; --warn: #b54708; --warn-doux: #fff1e6;
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #10151c; --card: #19202a; --tx: #e8ecf1; --mut: #9aa6b5; --bd: #2a3440; --bd-fort: #3a4654;
-        --pr: #4a9be0; --pr-fonce: #2f80c7; --prt: #0b1118; --soft: #1c2938; --accent: #f5b942;
-        --ok: #4cc38a; --ok-doux: #12301f; --ko: #f97066; --ko-doux: #3a1714; --warn: #f5c451; --warn-doux: #33290c;
+        --bg: #0f1620; --card: #17212d; --tx: #e8eef4; --mut: #9aabbd; --bd: #263444; --bd-fort: #354657;
+        --pr: #4aa8ec; --pr-fonce: #2f8fd6; --prt: #08131d; --ciel: #5db4f0; --soft: #16293b;
+        --accent: #e0c060; --or-doux: #2c2612; --or-texte: #e0c060;
+        --ok: #4cc38a; --ok-doux: #12301f; --ko: #f97066; --ko-doux: #3a1714; --warn: #f79a5a; --warn-doux: #36200f;
         color-scheme: dark;
     }
 }
@@ -41,6 +45,9 @@
     --color-bordure-fort: var(--bd-fort);
     --color-primaire-fonce: var(--pr-fonce);
     --color-accent: var(--accent);
+    --color-ciel: var(--ciel);
+    --color-or-doux: var(--or-doux);
+    --color-or-texte: var(--or-texte);
     --color-ok-doux: var(--ok-doux);
     --color-ko-doux: var(--ko-doux);
     --color-warn: var(--warn);

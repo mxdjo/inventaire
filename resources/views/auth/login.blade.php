@@ -1,9 +1,9 @@
-@php($logo = collect(['images/logo.svg', 'images/logo.png'])->first(fn ($f) => is_file(public_path($f))))
+@php($logo = is_file(public_path('images/logo.png')) ? 'images/logo.png' : null)
 <x-layouts.app titre="Connexion">
     <div class="mx-auto mt-6 max-w-sm sm:mt-16">
         <div class="mb-6 text-center">
             @if ($logo)
-                <img src="{{ asset($logo) }}" alt="ECK" class="mx-auto h-16 w-auto">
+                <img src="{{ asset($logo) }}" alt="ECK" class="mx-auto size-24 object-contain">
             @else
                 <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primaire text-lg font-bold text-sur-primaire">ECK</span>
             @endif

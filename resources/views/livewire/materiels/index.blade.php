@@ -10,6 +10,8 @@
     };
 @endphp
 <div>
+    <x-onglets-materiel actif="materiels.index" />
+
     <div class="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
             <h1 class="titre-page">Matériel</h1>
@@ -147,5 +149,11 @@
         </div>
 
         <div class="mt-3">{{ $materiels->links() }}</div>
+    @endif
+
+    @if ($estAdmin)
+        <a href="{{ route('materiels.create') }}" class="btn-primaire fixed bottom-[calc(1rem+env(safe-area-inset-bottom))] right-4 z-20 size-14 rounded-full p-0 shadow-lg md:hidden" aria-label="Ajouter du matériel">
+            <x-icone nom="plus" classe="size-6" />
+        </a>
     @endif
 </div>
