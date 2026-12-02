@@ -15,7 +15,7 @@ class MaterielsExport extends ExportEck implements FromQuery
 
     public function query(): Builder
     {
-        return $this->requete->clone()->with(['centre', 'responsable', 'auteur', 'derniereAffectation']);
+        return $this->requete->clone()->with(['centre', 'responsable', 'auteur', 'derniereAffectation', 'derniereLigne.inventaire']);
     }
 
     public function title(): string
@@ -44,8 +44,8 @@ class MaterielsExport extends ExportEck implements FromQuery
             $m->observations ?? '',
             $this->date($m->date_acquisition),
             $m->responsable ? $this->date($m->derniereAffectation?->created_at) : '',
-            '', // Dernier inventaire : complété à l'étape « inventaires ».
-            '',
+            $m->derniereLigne->inventaire->nom ?? '',
+            $m->derniereLigne?->resultat() ?? '',
             $m->auteur->name,
             $this->date($m->created_at),
         ];

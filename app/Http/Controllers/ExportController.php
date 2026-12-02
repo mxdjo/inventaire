@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActionJournal;
+use App\Exports\InventaireExport;
 use App\Exports\JournalExport;
 use App\Exports\MaterielsExport;
 use App\Exports\TransfertsExport;
@@ -10,6 +11,7 @@ use App\Livewire\Journal\Index as ListeJournal;
 use App\Livewire\Materiels\Index as ListeMateriels;
 use App\Livewire\Transferts\Index as ListeTransferts;
 use App\Models\Centre;
+use App\Models\Inventaire;
 use App\Models\Materiel;
 use App\Models\User;
 use App\Services\Journal;
@@ -93,6 +95,13 @@ class ExportController extends Controller
         }
 
         return $this->telecharger(new TransfertsExport(ListeTransferts::requete($user, $filtres)), 'transferts', $perimetre);
+    }
+
+    public function inventaire(Inventaire $inventaire): BinaryFileResponse
+    {
+        Gate::authorize('view', $inventaire);
+
+        return $this->telecharger(new InventaireExport($inventaire), 'inventaire', $inventaire->nom);
     }
 
     /** Nom de fichier : {objet}-{périmètre}-{date}.xlsx, journalisé avant l'envoi. */

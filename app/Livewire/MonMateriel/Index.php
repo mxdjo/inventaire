@@ -2,7 +2,10 @@
 
 namespace App\Livewire\MonMateriel;
 
+use App\Enums\StatutConstat;
 use App\Livewire\Concerns\ActionsSurMateriel;
+use App\Models\Inventaire;
+use App\Models\InventaireLigne;
 use App\Models\Materiel;
 use App\Models\Transfert;
 use App\Models\User;
@@ -45,8 +48,15 @@ class Index extends Component
     protected function donneesSupplementaires($materiels): array
     {
         $moi = Auth::user();
+        $inventaire = Inventaire::enCours();
+        $lignes = InventaireLigne::whereIn('materiel_id', $materiels->pluck('id'))->whereNotNull('justifie_at')
+            ->with('inventaire')->orderByDesc('justifie_at')->get();
 
         return [
+            'inventaireEnCours' => $inventaire,
+            // Dernière justification de chaque article (tous inventaires confondus).
+            'dernieresJustifications' => $lignes->unique('materiel_id')->keyBy('materiel_id'),
+            'constats' => StatutConstat::cases(),
             'transfertsRecus' => Transfert::enAttente()->where('destinataire_id', $moi->id)
                 ->with(['materiel.centre', 'expediteur', 'demandeur'])->orderBy('demande_at')->get(),
             'transfertsEnAttente' => Transfert::enAttente()->whereIn('materiel_id', $materiels->pluck('id'))

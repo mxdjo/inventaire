@@ -4,6 +4,8 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\PhotoController;
 use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
+use App\Livewire\Inventaires\Detail as DetailInventaire;
+use App\Livewire\Inventaires\Index as Inventaires;
 use App\Livewire\Journal\Index as Journal;
 use App\Livewire\Materiels\Corbeille;
 use App\Livewire\Materiels\Creer as CreerMateriel;
@@ -36,9 +38,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/mon-materiel', MonMateriel::class)->name('mon-materiel');
     Route::get('/affectations', Affectations::class)->middleware('centre')->name('affectations.index');
 
+    Route::get('/inventaires', Inventaires::class)->name('inventaires.index');
+    Route::get('/inventaires/{inventaire}', DetailInventaire::class)->name('inventaires.show');
     Route::get('/journal', Journal::class)->name('journal.index');
     Route::get('/transferts', Transferts::class)->name('transferts.index');
 
+    Route::get('/exports/inventaires/{inventaire}', [ExportController::class, 'inventaire'])->name('inventaires.export');
     Route::get('/exports/journal', [ExportController::class, 'journal'])->name('journal.export');
     Route::get('/exports/transferts', [ExportController::class, 'transferts'])->name('transferts.export');
     Route::get('/exports/materiel', [ExportController::class, 'materiels'])->name('materiels.export');

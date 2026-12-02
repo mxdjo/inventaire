@@ -34,6 +34,7 @@ use Illuminate\Support\Carbon;
  * @property-read User|null $responsable
  * @property-read User $auteur
  * @property-read Affectation|null $derniereAffectation
+ * @property-read InventaireLigne|null $derniereLigne
  */
 class Materiel extends Model
 {
@@ -81,6 +82,17 @@ class Materiel extends Model
     public function derniereAffectation(): HasOne
     {
         return $this->hasOne(Affectation::class)->latestOfMany('id');
+    }
+
+    public function lignesInventaire(): HasMany
+    {
+        return $this->hasMany(InventaireLigne::class);
+    }
+
+    /** Ligne du dernier inventaire où figure l'article. */
+    public function derniereLigne(): HasOne
+    {
+        return $this->hasOne(InventaireLigne::class)->ofMany('inventaire_id', 'max');
     }
 
     public function journal(): HasMany
