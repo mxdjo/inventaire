@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Actions\Fortify\UpdateUserPassword;
 use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -14,10 +13,16 @@ use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Seules les routes de connexion et de déconnexion sont utilisées :
+        // elles sont déclarées explicitement dans routes/web.php.
+        Fortify::ignoreRoutes();
+    }
+
     public function boot(): void
     {
         Fortify::loginView(fn () => view('auth.login'));
-        Fortify::updateUserPasswordsUsing(UpdateUserPassword::class);
 
         // Connexion par identifiant (insensible à la casse). Les comptes
         // désactivés ou supprimés sont refusés avec le même message générique,

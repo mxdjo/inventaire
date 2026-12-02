@@ -16,7 +16,7 @@ class ForcerChangementMotDePasse
     public function handle(Request $request, Closure $next): Response
     {
         if ($request->user()?->doit_changer_mot_de_passe
-            && ! $request->routeIs('mot-de-passe.*', 'user-password.update', 'logout')) {
+            && ! $request->routeIs('mot-de-passe.*', 'logout')) {
             if ($request->expectsJson()) {
                 abort(403, 'Vous devez d’abord changer votre mot de passe.');
             }

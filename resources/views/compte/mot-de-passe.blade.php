@@ -11,11 +11,7 @@
             </p>
         @endif
 
-        @if (session('status') === 'password-updated')
-            <p class="text-ok" role="status">Mot de passe modifié.</p>
-        @endif
-
-        <form method="POST" action="{{ route('user-password.update') }}">
+        <form method="POST" action="{{ route('mot-de-passe.update') }}">
             @csrf
             @method('PUT')
 

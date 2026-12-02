@@ -20,11 +20,11 @@ test('une requête JSON est refusée tant que le mot de passe n’est pas chang�
 test('changer son mot de passe lève l’obligation et est journalisé', function () {
     $user = User::factory()->premiereConnexion()->create();
 
-    $this->actingAs($user)->put('/user/password', [
+    $this->actingAs($user)->put('/mot-de-passe', [
         'current_password' => 'motdepasse123',
         'password' => 'NouveauSecret42',
         'password_confirmation' => 'NouveauSecret42',
-    ])->assertSessionHasNoErrors();
+    ])->assertSessionHasNoErrors()->assertRedirect('/');
 
     $user->refresh();
     expect($user->doit_changer_mot_de_passe)->toBeFalse()
@@ -38,7 +38,7 @@ test('changer son mot de passe lève l’obligation et est journalisé', functio
 test('le mot de passe actuel est exigé', function () {
     $user = User::factory()->premiereConnexion()->create();
 
-    $this->actingAs($user)->put('/user/password', [
+    $this->actingAs($user)->put('/mot-de-passe', [
         'current_password' => 'mauvais',
         'password' => 'NouveauSecret42',
         'password_confirmation' => 'NouveauSecret42',
@@ -50,7 +50,7 @@ test('le mot de passe actuel est exigé', function () {
 test('le nouveau mot de passe doit être robuste et différent de l’actuel', function (string $nouveau) {
     $user = responsable();
 
-    $this->actingAs($user)->put('/user/password', [
+    $this->actingAs($user)->put('/mot-de-passe', [
         'current_password' => 'motdepasse123',
         'password' => $nouveau,
         'password_confirmation' => $nouveau,

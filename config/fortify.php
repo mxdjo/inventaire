@@ -162,9 +162,9 @@ return [
     */
 
     'features' => [
-        // Seule la modification du mot de passe est activée : pas d'inscription,
-        // pas de réinitialisation par e-mail (un administrateur réinitialise).
-        Features::updatePasswords(),
+        // Aucune fonctionnalité optionnelle : pas d'inscription, pas de
+        // réinitialisation par e-mail (un administrateur réinitialise), et le
+        // changement de mot de passe passe par MotDePasseController.
     ],
 
 ];

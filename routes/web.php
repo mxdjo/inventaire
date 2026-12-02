@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ExportController;
+use App\Http\Controllers\MotDePasseController;
 use App\Http\Controllers\PhotoController;
 use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
@@ -16,8 +17,12 @@ use App\Livewire\MonMateriel\Index as MonMateriel;
 use App\Livewire\Transferts\Index as Transferts;
 use App\Livewire\Utilisateurs\Index as Utilisateurs;
 use Illuminate\Support\Facades\Route;
+use Laravel\Fortify\Http\Controllers\AuthenticatedSessionController;
 
-// Connexion, déconnexion et PUT /user/password sont fournis par Fortify.
+// Connexion et déconnexion (contrôleurs Fortify ; limitation « login » dans FortifyServiceProvider).
+Route::get('/login', [AuthenticatedSessionController::class, 'create'])->middleware('guest')->name('login');
+Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middleware(['guest', 'throttle:login'])->name('login.store');
+Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
 Route::middleware('auth')->group(function () {
     // Accueil : liste du matériel pour un administrateur, « Mon matériel » pour un responsable.
@@ -26,6 +31,7 @@ Route::middleware('auth')->group(function () {
     ))->name('accueil');
 
     Route::view('/mot-de-passe', 'compte.mot-de-passe')->name('mot-de-passe.edit');
+    Route::put('/mot-de-passe', [MotDePasseController::class, 'update'])->middleware('throttle:10,1')->name('mot-de-passe.update');
 
     Route::get('/centre', ChoixCentre::class)->name('centre.choix');
     Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs.index');

@@ -91,3 +91,9 @@ test('la session expire après 120 minutes d’inactivité', function () {
     expect(config('session.lifetime'))->toBe(120)
         ->and(config('session.expire_on_close'))->toBeFalse();
 });
+
+test('les routes Fortify inutilisées n’existent pas', function () {
+    $this->actingAs(responsable());
+    $this->get('/user/confirm-password')->assertNotFound();
+    $this->put('/user/password')->assertNotFound();
+});
