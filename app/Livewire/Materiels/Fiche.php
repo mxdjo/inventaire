@@ -7,6 +7,7 @@ use App\Actions\Materiels;
 use App\Enums\TypeMateriel;
 use App\Livewire\Concerns\ActionsSurMateriel;
 use App\Models\Materiel;
+use App\Models\Transfert;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
@@ -121,6 +122,10 @@ class Fiche extends Component
             'journal' => $this->materiel->journal()->limit(200)->get(),
             'types' => TypeMateriel::cases(),
             'utilisateurs' => Auth::user()->estAdmin() ? User::where('actif', true)->orderBy('name')->get() : collect(),
+            'transfertsEnAttente' => Transfert::enAttente()->where('materiel_id', $this->materiel->id)->with('destinataire')->get()->keyBy('materiel_id'),
+            'destinataires' => User::where('actif', true)->where('id', '!=', Auth::id())->orderBy('name')->get(),
+            'transferts' => Transfert::where('materiel_id', $this->materiel->id)->visiblePour(Auth::user())
+                ->with(['expediteur', 'destinataire'])->orderByDesc('id')->get(),
         ])->title($this->materiel->designation);
     }
 }

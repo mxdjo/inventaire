@@ -100,6 +100,8 @@
             </form>
         @endif
 
+        @include('livewire.mon-materiel.transfert', ['m' => $m])
+
         @can('delete', $m)
             <div class="mt-3 border-t border-bordure pt-3">
                 @if ($aConfirmer === 'suppression')
@@ -124,6 +126,18 @@
                     {{ $a->created_at->timezone(config('app.timezone'))->format('d/m/Y H:i') }} :
                     {{ $a->de?->name ?? 'non affecté' }} → {{ $a->a?->name ?? 'non affecté' }}
                     ({{ ['creation' => 'à la création', 'manuelle' => 'affectation', 'transfert' => 'transfert accepté'][$a->origine] ?? $a->origine }}, par {{ $a->auteur->name }})
+                </div>
+            @endforeach
+        </details>
+    @endif
+
+    @if ($transferts->isNotEmpty())
+        <details class="carte">
+            <summary class="cursor-pointer font-semibold">Transferts ({{ $transferts->count() }})</summary>
+            @foreach ($transferts as $t)
+                <div class="discret border-t border-bordure py-1">
+                    {{ $t->demande_at->timezone(config('app.timezone'))->format('d/m/Y') }} : {{ $t->expediteur->name }} → {{ $t->destinataire->name }}
+                    · <b>{{ $t->statut->libelle() }}</b>@if ($t->raison_invalidite) · {{ $t->raison_invalidite }}@endif
                 </div>
             @endforeach
         </details>

@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Enums\ActionJournal;
 use App\Exports\JournalExport;
 use App\Exports\MaterielsExport;
+use App\Exports\TransfertsExport;
 use App\Livewire\Journal\Index as ListeJournal;
 use App\Livewire\Materiels\Index as ListeMateriels;
+use App\Livewire\Transferts\Index as ListeTransferts;
 use App\Models\Centre;
 use App\Models\Materiel;
 use App\Models\User;
@@ -69,6 +71,28 @@ class ExportController extends Controller
         }
 
         return $this->telecharger(new JournalExport(ListeJournal::requete($user, $filtres)), 'journal', $perimetre);
+    }
+
+    public function transferts(Request $request): BinaryFileResponse
+    {
+        $user = $request->user();
+        $filtres = [
+            'statut' => (string) $request->query('statut', ''),
+            'personne' => $user->estAdmin() ? (string) $request->query('personne', '') : '',
+        ];
+
+        if (! $user->estAdmin()) {
+            $perimetre = $user->name;
+        } elseif ($filtres['personne'] !== '') {
+            $perimetre = User::withTrashed()->findOrFail((int) $filtres['personne'])->name;
+        } else {
+            $perimetre = 'tous';
+        }
+        if ($filtres['statut'] !== '') {
+            $perimetre .= '-'.$filtres['statut'];
+        }
+
+        return $this->telecharger(new TransfertsExport(ListeTransferts::requete($user, $filtres)), 'transferts', $perimetre);
     }
 
     /** Nom de fichier : {objet}-{périmètre}-{date}.xlsx, journalisé avant l'envoi. */

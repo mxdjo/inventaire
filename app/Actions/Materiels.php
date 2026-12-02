@@ -230,6 +230,7 @@ class Materiels
         DB::transaction(function () use ($acteur, $materiel, $motif) {
             $materiel = Materiel::lockForUpdate()->findOrFail($materiel->id);
             $materiel->delete();
+            app(Transferts::class)->invaliderEnAttente($materiel, 'Article supprimé', $acteur);
 
             $this->journal->enregistrer(
                 ActionJournal::Suppression,

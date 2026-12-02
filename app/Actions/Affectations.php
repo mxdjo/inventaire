@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Gate;
 
 class Affectations
 {
-    public function __construct(private Journal $journal) {}
+    public function __construct(private Journal $journal, private Transferts $transferts) {}
 
     /**
      * Affecte un article à un utilisateur (ou retire l'affectation si null).
@@ -34,6 +34,9 @@ class Affectations
             if ($ancien?->id === $nouveau?->id) {
                 return;
             }
+
+            // Le transfert en attente n'a plus d'objet : l'article change de main.
+            $this->transferts->invaliderEnAttente($materiel, 'Article réaffecté par un administrateur', $acteur);
 
             $materiel->update(['responsable_id' => $nouveau?->id]);
             $materiel->load('responsable');

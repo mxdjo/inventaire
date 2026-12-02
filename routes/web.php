@@ -10,6 +10,7 @@ use App\Livewire\Materiels\Creer as CreerMateriel;
 use App\Livewire\Materiels\Fiche as FicheMateriel;
 use App\Livewire\Materiels\Index as ListeMateriels;
 use App\Livewire\MonMateriel\Index as MonMateriel;
+use App\Livewire\Transferts\Index as Transferts;
 use App\Livewire\Utilisateurs\Index as Utilisateurs;
 use Illuminate\Support\Facades\Route;
 
@@ -36,7 +37,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/affectations', Affectations::class)->middleware('centre')->name('affectations.index');
 
     Route::get('/journal', Journal::class)->name('journal.index');
+    Route::get('/transferts', Transferts::class)->name('transferts.index');
 
     Route::get('/exports/journal', [ExportController::class, 'journal'])->name('journal.export');
+    Route::get('/exports/transferts', [ExportController::class, 'transferts'])->name('transferts.export');
     Route::get('/exports/materiel', [ExportController::class, 'materiels'])->name('materiels.export');
 });

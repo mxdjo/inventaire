@@ -4,6 +4,8 @@ namespace App\Livewire\MonMateriel;
 
 use App\Livewire\Concerns\ActionsSurMateriel;
 use App\Models\Materiel;
+use App\Models\Transfert;
+use App\Models\User;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Title;
@@ -42,6 +44,16 @@ class Index extends Component
      */
     protected function donneesSupplementaires($materiels): array
     {
-        return [];
+        $moi = Auth::user();
+
+        return [
+            'transfertsRecus' => Transfert::enAttente()->where('destinataire_id', $moi->id)
+                ->with(['materiel.centre', 'expediteur', 'demandeur'])->orderBy('demande_at')->get(),
+            'transfertsEnAttente' => Transfert::enAttente()->whereIn('materiel_id', $materiels->pluck('id'))
+                ->with('destinataire')->get()->keyBy('materiel_id'),
+            'mesTransferts' => Transfert::visiblePour($moi)->where(fn ($q) => $q->where('expediteur_id', $moi->id)->orWhere('destinataire_id', $moi->id))
+                ->with(['materiel', 'expediteur', 'destinataire'])->orderByDesc('id')->limit(50)->get(),
+            'destinataires' => User::where('actif', true)->where('id', '!=', $moi->id)->orderBy('name')->get(),
+        ];
     }
 }
