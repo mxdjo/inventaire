@@ -7,7 +7,7 @@
         'materiels.create' => ['Ajouter', 'plus'],
         'affectations.index' => ['Affectations', 'lien'],
         'centres.gestion' => ['Centres', 'lieu'],
-        'codes.generer' => ['Codes', 'code'],
+        'nomenclature' => ['Nomenclature', 'code'],
         'materiels.corbeille' => ['Corbeille', 'corbeille'],
     ];
 @endphp

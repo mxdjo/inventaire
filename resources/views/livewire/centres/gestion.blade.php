@@ -57,7 +57,10 @@
                     @error('nom') <div class="erreur">{{ $message }}</div> @enderror
                     @error('code_court') <div class="erreur">{{ $message }}</div> @enderror
                     <p class="discret mt-1">Le code court sert aux codes des articles attribués ensuite ; les codes existants ne changent pas.</p>
-                    <button class="btn mt-2" type="submit">Enregistrer</button>
+                    <p class="mt-2 flex flex-wrap gap-2">
+                        <button class="btn" type="submit">Enregistrer</button>
+                        <a class="btn-primaire" href="{{ route('centres.show', $centre) }}"><x-icone nom="boite" classe="size-4" /> Voir tout le matériel du centre</a>
+                    </p>
                 </form>
 
                 <h2 class="titre-section mt-5">Emplacements ({{ $emplacements->count() }})</h2>
@@ -78,7 +81,8 @@
                                 </form>
                             @else
                                 <x-icone nom="lieu" classe="size-4 flex-none text-discret" />
-                                <span class="flex-1">{{ $e->nom }}</span>
+                                <a class="flex-1 hover:text-primaire hover:underline" href="{{ route('emplacements.show', $e) }}">{{ $e->nom }}</a>
+                                <span class="font-mono text-xs text-discret">{{ $e->code }}</span>
                                 <span class="text-xs text-discret">{{ $e->materiels_count }} article(s)</span>
                                 <button type="button" class="btn-discret" wire:click="editerEmplacement({{ $e->id }})" aria-label="Renommer {{ $e->nom }}"><x-icone nom="crayon" classe="size-4" /></button>
                             @endif

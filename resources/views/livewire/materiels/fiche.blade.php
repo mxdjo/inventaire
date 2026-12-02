@@ -9,15 +9,21 @@
                 </a>
             @endif
             <div class="min-w-0 flex-1">
-                <h2 class="text-lg font-semibold">{{ $m->designation }} × {{ $m->quantite }}</h2>
-                <div class="mt-1">
-                    @if ($m->code) <span class="puce font-mono">{{ $m->code }}</span> @endif
-                    <span class="puce">{{ $m->centre->nom }}</span>
+                <h1 class="text-lg font-semibold">{{ $m->designation }} <span class="font-normal text-discret">× {{ $m->quantite }}</span></h1>
+                <div class="mt-1 flex flex-wrap items-center gap-y-1">
+                    @if ($m->code) <span class="puce font-mono text-sm">{{ $m->code }}</span> @else <span class="badge-warn">sans code</span> @endif
                     <span class="puce">{{ $m->type->libelle() }}</span>
                     <x-etat :etat="$m->etat" />
                 </div>
-                <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
-                    <dt class="text-discret">Emplacement</dt><dd>{{ $m->nom_emplacement ?: '—' }}</dd>
+                <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-0.5 text-sm">
+                    <dt class="text-discret">Centre</dt>
+                    <dd>@if (auth()->user()->estAdmin() && Route::has('centres.show'))<a class="text-primaire hover:underline" href="{{ route('centres.show', $m->centre) }}">{{ $m->centre->nom }}</a>@else{{ $m->centre->nom }}@endif</dd>
+                    <dt class="text-discret">Emplacement</dt>
+                    <dd>@if ($m->emplacement && auth()->user()->estAdmin() && Route::has('emplacements.show'))<a class="text-primaire hover:underline" href="{{ route('emplacements.show', $m->emplacement) }}">{{ $m->nom_emplacement }} ({{ $m->emplacement->code }})</a>@else{{ $m->nom_emplacement ?: '—' }}@endif</dd>
+                    <dt class="text-discret">Type d’article</dt><dd>{{ $m->sousCategorie ? $m->sousCategorie->nom.' ('.$m->sousCategorie->code.')' : '—' }}</dd>
+                    <dt class="text-discret">Catégorie</dt><dd>{{ $m->categorie ? $m->categorie->nom.' ('.$m->categorie->code.')' : '—' }}</dd>
+                    <dt class="text-discret">Référence</dt><dd>{{ $m->reference ?: '—' }}</dd>
+                    @if ($m->anciens_codes)<dt class="text-discret">Anciens codes</dt><dd class="font-mono text-xs">{{ implode(' · ', $m->anciens_codes) }}</dd>@endif
                     <dt class="text-discret">Responsable</dt><dd>{{ $m->responsable?->name ?? 'Non affecté' }}</dd>
                     <dt class="text-discret">Acquisition</dt><dd>{{ $m->date_acquisition?->format('d/m/Y') ?? '—' }}</dd>
                     <dt class="text-discret">Enregistré</dt><dd>par {{ $m->auteur->name }} le {{ $m->created_at->timezone(config('app.timezone'))->format('d/m/Y à H:i') }}</dd>
@@ -34,10 +40,82 @@
                     <button class="btn" wire:click="ouvrirRenommage">✏️ Modifier le nom (encore {{ $m->minutesRestantesPourRenommer() }} min)</button>
                 @endif
                 @unless ($edition)
-                    <button class="btn" wire:click="ouvrirEdition">Corriger les informations</button>
+                    <button class="btn" wire:click="ouvrirEdition"><x-icone nom="crayon" classe="size-4" /> Corriger les informations</button>
                 @endunless
+                @if ($m->quantite > 1)
+                    <button class="btn" wire:click="ouvrir('scission')" title="Détacher une partie du lot (autre salle, autre état…)"><x-icone nom="echange" classe="size-4" /> Scinder le lot</button>
+                @endif
+                <button class="btn" wire:click="ouvrir('centre')"><x-icone nom="lieu" classe="size-4" /> Changer de centre</button>
             @endcan
         </div>
+
+        @if ($panneau === 'scission')
+            <form class="mt-3 rounded-lg border border-bordure bg-fond p-3" wire:submit="scinder">
+                <h2 class="titre-section">Scinder le lot</h2>
+                <p class="discret">Une partie du lot devient une nouvelle ligne, avec son propre code. Utile quand une partie change de salle ou n’est plus en service.</p>
+                <div class="grid gap-x-3 sm:grid-cols-2">
+                    <div>
+                        <label for="s-qte">Quantité à détacher (sur {{ $m->quantite }})</label>
+                        <input id="s-qte" type="number" min="1" max="{{ $m->quantite - 1 }}" wire:model="scission.quantite">
+                        @error('quantite') <div class="erreur">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label for="s-emp">Emplacement</label>
+                        <select id="s-emp" wire:model="scission.emplacement_id">
+                            <option value="">— Aucun —</option>
+                            @foreach ($emplacements as $e) <option value="{{ $e->id }}">{{ $e->nom }}</option> @endforeach
+                        </select>
+                        @error('emplacement_id') <div class="erreur">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label for="s-etat">État</label>
+                        <select id="s-etat" wire:model="scission.etat">
+                            @foreach ($etats as $e) <option value="{{ $e->value }}">{{ $e->libelle() }}</option> @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label for="s-resp">Responsable</label>
+                        <select id="s-resp" wire:model="scission.responsable_id">
+                            <option value="">— Non affecté —</option>
+                            @foreach ($utilisateurs as $u) <option value="{{ $u->id }}">{{ $u->name }}</option> @endforeach
+                        </select>
+                    </div>
+                </div>
+                <label for="s-obs">Observations <span class="font-normal">(facultatif)</span></label>
+                <input id="s-obs" wire:model="scission.observations">
+                <p class="mt-3 flex gap-2">
+                    <button class="btn-primaire" type="submit">Créer la nouvelle ligne</button>
+                    <button class="btn" type="button" wire:click="$set('panneau', null)">Annuler</button>
+                </p>
+            </form>
+        @elseif ($panneau === 'centre')
+            <form class="mt-3 rounded-lg border border-bordure bg-fond p-3" wire:submit="changerCentre">
+                <h2 class="titre-section">Changer de centre</h2>
+                <p class="discret">Seul un changement de centre modifie le code. L’ancien code ({{ $m->code ?? 'aucun' }}) reste consultable et ne sera jamais réutilisé.</p>
+                <div class="grid gap-x-3 sm:grid-cols-2">
+                    <div>
+                        <label for="c-centre">Nouveau centre</label>
+                        <select id="c-centre" wire:model.live="nouveauCentre">
+                            <option value="">— Choisir —</option>
+                            @foreach ($centres as $c) <option value="{{ $c->id }}">{{ $c->nom }}</option> @endforeach
+                        </select>
+                        @error('nouveauCentre') <div class="erreur">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label for="c-emp">Emplacement dans ce centre</label>
+                        <select id="c-emp" wire:model="nouvelEmplacement" @disabled($nouveauCentre === '')>
+                            <option value="">— Choisir —</option>
+                            @foreach ($emplacementsDestination as $e) <option value="{{ $e->id }}">{{ $e->nom }}</option> @endforeach
+                        </select>
+                        @error('emplacement_id') <div class="erreur">{{ $message }}</div> @enderror
+                    </div>
+                </div>
+                <p class="mt-3 flex gap-2">
+                    <button class="btn-primaire" type="submit">Déplacer</button>
+                    <button class="btn" type="button" wire:click="$set('panneau', null)">Annuler</button>
+                </p>
+            </form>
+        @endif
 
         @can('affecter', $m)
             <div class="mt-3 flex flex-wrap items-center gap-2">
@@ -62,12 +140,33 @@
 
         @if ($edition)
             <form class="mt-3 border-t border-bordure pt-2" wire:submit="modifier">
+                <p class="discret">Le code reste inchangé : il est figé à l’enregistrement.</p>
                 <div class="grid gap-x-3 sm:grid-cols-2">
                     <div>
                         <label for="e-type">Type</label>
                         <select id="e-type" wire:model="form.type">
                             @foreach ($types as $t) <option value="{{ $t->value }}">{{ $t->libelle() }}</option> @endforeach
                         </select>
+                    </div>
+                    <div>
+                        <label for="e-sc">Type d’article</label>
+                        <select id="e-sc" wire:model="form.sous_categorie_id">
+                            <option value="">— Aucun —</option>
+                            @foreach ($sousCategories as $s) <option value="{{ $s->id }}">{{ $s->nom }} ({{ $s->code }})</option> @endforeach
+                        </select>
+                        @error('sous_categorie_id') <div class="erreur">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label for="e-cat">Catégorie</label>
+                        <select id="e-cat" wire:model="form.categorie_id">
+                            <option value="">— Aucune —</option>
+                            @foreach ($categories as $c) <option value="{{ $c->id }}">{{ $c->nom }} ({{ $c->code }})</option> @endforeach
+                        </select>
+                        @error('categorie_id') <div class="erreur">{{ $message }}</div> @enderror
+                    </div>
+                    <div>
+                        <label for="e-ref">Référence</label>
+                        <input id="e-ref" wire:model="form.reference">
                     </div>
                     <div>
                         <label for="e-emp">Emplacement</label>

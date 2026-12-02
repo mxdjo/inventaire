@@ -99,8 +99,9 @@ class Index extends Component
             ->when(Etat::tryFrom($etat) !== null, fn (Builder $q) => $q->where('etat', $etat))
             ->when(! empty($filtres['sans_responsable']), fn (Builder $q) => $q->whereNull('responsable_id'))
             ->when(($filtres['responsable'] ?? '') !== '', fn (Builder $q) => $q->where('responsable_id', (int) $filtres['responsable']))
+            ->when(($filtres['emplacement'] ?? '') !== '', fn (Builder $q) => $q->where('emplacement_id', (int) $filtres['emplacement']))
             ->recherche((string) ($filtres['q'] ?? ''))
-            ->with(['centre', 'emplacement', 'responsable.coordination', 'auteur']);
+            ->with(['centre', 'emplacement', 'sousCategorie', 'responsable.coordination', 'auteur']);
 
         match ($filtres['tri'] ?? 'recent') {
             'designation' => $requete->orderBy('designation'),

@@ -51,8 +51,7 @@ test('l’export d’un responsable ne contient que son matériel, même en for�
 
     $reponse->assertOk();
     $lignes = lignesExcel($reponse);
-    $designations = array_column(array_slice($lignes, 1), 3);
-    expect($designations)->toBe(['Chaise d’Awa']);
+    expect(colonneExcel($lignes, 'Désignation'))->toBe(['Chaise d’Awa']);
     expect($reponse->headers->get('content-disposition'))->toContain('materiel-awa-'.now()->format('Y-m-d').'.xlsx');
 });
 
@@ -67,10 +66,11 @@ test('l’export administrateur filtré par centre : colonnes, nom de fichier et
     $reponse = $this->actingAs(admin())->get(route('materiels.export', ['centre' => $centre->id]));
 
     $lignes = lignesExcel($reponse);
-    expect($lignes[0])->toBe(['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Coordination', 'Quantité', 'État', 'Observations',
-        'Date d’acquisition', 'Affecté le', 'Dernier inventaire', 'Résultat au dernier inventaire', 'Enregistré par', 'Date d’enregistrement'])
+    expect($lignes[0])->toBe(['Code', 'Anciens codes', 'Centre ECK', 'Type', 'Catégorie', 'Type d’article', 'Désignation', 'Référence', 'Emplacement',
+        'Responsable', 'Coordination', 'Quantité', 'État', 'Observations', 'Date d’acquisition', 'Affecté le',
+        'Dernier inventaire', 'Résultat au dernier inventaire', 'Enregistré par', 'Date d’enregistrement'])
         ->and(count($lignes))->toBe(2)
-        ->and($lignes[1][1])->toBe($centre->nom);
+        ->and(colonneExcel($lignes, 'Centre ECK'))->toBe([$centre->nom]);
     expect($reponse->headers->get('content-disposition'))->toContain('materiel-'.Str::slug($centre->nom));
     expect(Journal::where('action', 'Export')->exists())->toBeTrue();
 });
@@ -89,7 +89,7 @@ describe('choix du périmètre de l’export', function () {
         $autre = Materiel::factory()->create(['designation' => 'Banc ailleurs']);
         $lignes = lignesExcel($reponse = $this->actingAs(admin())->get(route('materiels.export', ['perimetre' => 'centre', 'centre_id' => $autre->centre_id])));
 
-        expect(array_column(array_slice($lignes, 1), 3))->toBe(['Banc ailleurs']);
+        expect(colonneExcel($lignes, 'Désignation'))->toBe(['Banc ailleurs']);
         expect($reponse->headers->get('content-disposition'))->toContain('materiel-'.Str::slug($autre->centre->nom));
     });
 
@@ -98,8 +98,8 @@ describe('choix du périmètre de l’export', function () {
         $this->awa->update(['coordination_id' => $coord->id, 'fonction' => 'responsable']);
         $lignes = lignesExcel($reponse = $this->actingAs(admin())->get(route('materiels.export', ['perimetre' => 'responsable', 'responsable_id' => $this->awa->id])));
 
-        expect(array_column(array_slice($lignes, 1), 3))->toBe(['Chaise d’Awa'])
-            ->and($lignes[1][6])->toBe('Jeunesse');
+        expect(colonneExcel($lignes, 'Désignation'))->toBe(['Chaise d’Awa'])
+            ->and(colonneExcel($lignes, 'Coordination'))->toBe(['Jeunesse']);
         expect($reponse->headers->get('content-disposition'))->toContain('materiel-awa-');
     });
 
@@ -110,6 +110,6 @@ describe('choix du périmètre de l’export', function () {
 
     test('un responsable ne peut pas exporter le matériel d’un autre en choisissant le périmètre', function () {
         $lignes = lignesExcel($this->actingAs($this->awa)->get(route('materiels.export', ['perimetre' => 'responsable', 'responsable_id' => $this->koffi->id])));
-        expect(array_column(array_slice($lignes, 1), 3))->toBe(['Chaise d’Awa']);
+        expect(colonneExcel($lignes, 'Désignation'))->toBe(['Chaise d’Awa']);
     });
 });

@@ -13,7 +13,7 @@
         $liens = $moi->estAdmin()
             ? [
                 'accueil' => ['Accueil', 'accueil', ['accueil']],
-                'materiels.index' => ['Matériel', 'boite', ['materiels.*', 'affectations.*', 'codes.*', 'centres.gestion']],
+                'materiels.index' => ['Matériel', 'boite', ['materiels.*', 'affectations.*', 'nomenclature', 'centres.*', 'emplacements.*']],
                 'inventaires.index' => ['Inventaires', 'presse', ['inventaires.*']],
                 'transferts.index' => ['Transferts', 'echange', ['transferts.*']],
                 'journal.index' => ['Journal', 'journal', ['journal.*']],

@@ -3,9 +3,11 @@
 namespace Database\Seeders;
 
 use App\Actions\Materiels;
+use App\Models\Categorie;
 use App\Models\Centre;
 use App\Models\Emplacement;
 use App\Models\Materiel;
+use App\Models\SousCategorie;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 
@@ -22,18 +24,24 @@ class DemoMaterielSeeder extends Seeder
             return;
         }
         $actions = app(Materiels::class);
+        // [centre, type, sous-catégorie, désignation, emplacement, responsable, quantité, état]
         $articles = [
-            ['PALM', 'mobilier', 'Chaise en plastique', 'Salle de réunion', 'awa', 40, 'bon'],
-            ['PALM', 'mobilier', 'Table de conférence', 'Salle de réunion', 'awa', 2, 'bon'],
-            ['PALM', 'mobilier', 'Ventilateur', 'Réfectoire', 'koffi', 4, 'en_panne'],
-            ['PALM', 'immobilier', 'Forage', 'Cour', 'koffi', 1, 'bon'],
-            ['PALM', 'mobilier', 'Vidéoprojecteur', 'Bureau administratif', null, 1, 'neuf'],
-            ['COCO', 'mobilier', 'Climatiseur', 'Salle de classe', 'awa', 3, 'bon'],
-            ['COCO', 'immobilier', 'Château d’eau', 'Cour', null, 1, 'use'],
+            ['PALM', 'mobilier', 'CHA', 'Chaise en plastique', 'Salle Wah Z', 'awa', 107, 'bon'],
+            ['PALM', 'mobilier', 'CHA', 'Chaise VIP', 'Salle de réunion RESA', 'awa', 12, 'bon'],
+            ['PALM', 'mobilier', 'TAB', 'Table de conférence', 'Salle de réunion RESA', 'awa', 2, 'bon'],
+            ['PALM', 'mobilier', 'VEN', 'Ventilateur sur pied', 'Salle Wah Z', 'koffi', 4, 'en_panne'],
+            ['PALM', 'mobilier', 'MIC', 'Micro sans fil', 'Sonorisation', 'koffi', 3, 'use'],
+            ['PALM', 'mobilier', 'IMP', 'Imprimante laser', 'Bureau Informatique', null, 1, 'neuf'],
+            ['PALM', 'immobilier', 'ENS', 'Enseigne lumineuse', 'À l\'entrée du centre ECK', null, 1, 'bon'],
+            ['PALM', 'immobilier', 'PRJ', 'Projecteur solaire', 'Cour', 'koffi', 6, 'use'],
+            ['COCO', 'mobilier', 'FAU', 'Fauteuil', 'Salle de classe', 'awa', 3, 'bon'],
         ];
-        foreach ($articles as [$centre, $type, $designation, $emplacement, $resp, $quantite, $etat]) {
+        foreach ($articles as [$centre, $type, $sousCat, $designation, $emplacement, $resp, $quantite, $etat]) {
+            $sc = SousCategorie::where('code', $sousCat)->firstOrFail();
             $actions->creer($users['admin'], $centres[$centre], [
                 'type' => $type,
+                'sous_categorie_id' => $sc->id,
+                'categorie_id' => $sc->categorie_id ?? Categorie::where('code', 'MOB')->value('id'),
                 'designation' => $designation,
                 'emplacement_id' => Emplacement::firstOrCreate(['centre_id' => $centres[$centre]->id, 'nom' => $emplacement])->id,
                 'responsable_id' => $resp ? $users[$resp]->id : null,

@@ -4,10 +4,12 @@ use App\Actions\Materiels;
 use App\Enums\Etat;
 use App\Exceptions\RegleMetierException;
 use App\Models\Affectation;
+use App\Models\Categorie;
 use App\Models\Centre;
 use App\Models\Emplacement;
 use App\Models\Journal;
 use App\Models\Materiel;
+use App\Models\SousCategorie;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
@@ -192,12 +194,21 @@ test('l’historique des affectations est en ajout seul (base)', function () {
     DB::table('affectations')->where('materiel_id', $m->id)->update(['origine' => 'manuelle']);
 })->throws(QueryException::class, 'ajout seul');
 
+/** Données d'un mobilier complet (catégorie, type d'article, emplacement) dans un centre. */
+function mobilierDans(Centre $centre, Emplacement $salle): array
+{
+    $cat = Categorie::firstOrCreate(['code' => 'MOB'], ['nom' => 'Mobilier']);
+    $sc = SousCategorie::firstOrCreate(['code' => 'CHA'], ['nom' => 'Chaise', 'categorie_id' => $cat->id]);
+
+    return donneesArticle(['type' => 'mobilier', 'categorie_id' => $cat->id, 'sous_categorie_id' => $sc->id, 'emplacement_id' => $salle->id]);
+}
+
 describe('emplacements', function () {
     test('le mobilier est rattaché à un emplacement de son centre', function () {
         $centre = Centre::factory()->create();
         $salle = Emplacement::create(['centre_id' => $centre->id, 'nom' => 'Salle RESA']);
 
-        $m = actions()->creer(admin(), $centre, donneesArticle(['type' => 'mobilier', 'emplacement_id' => $salle->id]));
+        $m = actions()->creer(admin(), $centre, mobilierDans($centre, $salle));
 
         expect($m->nom_emplacement)->toBe('Salle RESA');
         expect(Journal::where('action', 'Création')->sole()->detail)->toContain('Salle RESA');
@@ -206,7 +217,7 @@ describe('emplacements', function () {
     test('un emplacement d’un autre centre est refusé', function () {
         $ailleurs = Emplacement::create(['centre_id' => Centre::factory()->create()->id, 'nom' => 'Cour']);
 
-        actions()->creer(admin(), Centre::factory()->create(), donneesArticle(['type' => 'mobilier', 'emplacement_id' => $ailleurs->id]));
+        actions()->creer(admin(), Centre::factory()->create(), mobilierDans($ailleurs->centre, $ailleurs));
     })->throws(ValidationException::class);
 
     test('changer l’emplacement est journalisé avec les noms', function () {

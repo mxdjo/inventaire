@@ -7,10 +7,12 @@ use App\Actions\Materiels;
 use App\Enums\Etat;
 use App\Enums\TypeMateriel;
 use App\Livewire\Concerns\AvecMessages;
+use App\Models\Categorie;
 use App\Models\Centre;
 use App\Models\Designation;
 use App\Models\Emplacement;
 use App\Models\Materiel;
+use App\Models\SousCategorie;
 use App\Models\User;
 use App\Support\CentreDeTravail;
 use Illuminate\Support\Facades\Auth;
@@ -35,7 +37,13 @@ class Creer extends Component
 
     public string $type = 'mobilier';
 
+    public string $categorie_id = '';
+
+    public string $sous_categorie_id = '';
+
     public string $designation = '';
+
+    public string $reference = '';
 
     public string $emplacement_id = '';
 
@@ -87,6 +95,15 @@ class Creer extends Component
             ->sort()->take(8)->values()->all();
     }
 
+    /** La sous-catégorie propose sa catégorie habituelle (modifiable). */
+    public function updatedSousCategorieId(): void
+    {
+        $suggestion = SousCategorie::find((int) $this->sous_categorie_id)?->categorie_id;
+        if ($suggestion && $this->categorie_id === '') {
+            $this->categorie_id = (string) $suggestion;
+        }
+    }
+
     public function choisirSuggestion(string $libelle): void
     {
         $this->designation = $libelle;
@@ -116,19 +133,24 @@ class Creer extends Component
 
         $materiel = $this->tenter(fn () => $materiels->creer(Auth::user(), $this->centre, [
             'type' => $this->type,
+            'categorie_id' => $this->categorie_id,
+            'sous_categorie_id' => $this->sous_categorie_id,
             'designation' => $this->designation,
+            'reference' => $this->reference,
             'emplacement_id' => $this->emplacement_id,
             'responsable_id' => $this->responsable_id,
             'quantite' => $this->quantite,
             'etat' => $this->etat,
             'observations' => $this->observations,
             'date_acquisition' => $this->date_acquisition,
-        ], $this->photos[$this->photoChoisie] ?? null), 'Enregistré. Vous pouvez saisir le suivant.');
+        ], $this->photos[$this->photoChoisie] ?? null));
 
         if ($materiel) {
+            $this->info = 'Enregistré'.($materiel->code ? " : code {$materiel->code}" : '').'. Vous pouvez saisir le suivant.';
             $this->dernierId = $materiel->id;
             // On garde type, emplacement, responsable et date pour la saisie en série.
-            $this->reset('designation', 'quantite', 'etat', 'observations', 'photos', 'photoChoisie');
+            // Conservés : type, catégorie, sous-catégorie, emplacement, responsable, date.
+            $this->reset('designation', 'reference', 'quantite', 'etat', 'observations', 'photos', 'photoChoisie');
             $this->resetValidation();
         }
     }
@@ -140,6 +162,8 @@ class Creer extends Component
             'etats' => Etat::choix(),
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(),
             'emplacements' => Emplacement::where('centre_id', $this->centre->id)->orderBy('nom')->get(),
+            'categories' => Categorie::orderBy('nom')->get(),
+            'sousCategories' => SousCategorie::orderBy('nom')->get(),
             'dernier' => $this->dernierId ? Materiel::find($this->dernierId) : null,
         ]);
     }

@@ -7,7 +7,8 @@ use App\Livewire\Accueil\TableauDeBord;
 use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
 use App\Livewire\Centres\Gestion as GestionCentres;
-use App\Livewire\Codes\Index as Codes;
+use App\Livewire\Centres\Vue as VueCentre;
+use App\Livewire\Emplacements\Vue as VueEmplacement;
 use App\Livewire\Inventaires\Detail as DetailInventaire;
 use App\Livewire\Inventaires\Index as Inventaires;
 use App\Livewire\Journal\Index as Journal;
@@ -17,6 +18,7 @@ use App\Livewire\Materiels\Fiche as FicheMateriel;
 use App\Livewire\Materiels\Index as ListeMateriels;
 use App\Livewire\Membres\Index as MesMembres;
 use App\Livewire\MonMateriel\Index as MonMateriel;
+use App\Livewire\Nomenclature\Index as Nomenclature;
 use App\Livewire\Transferts\Index as Transferts;
 use App\Livewire\Utilisateurs\Index as Utilisateurs;
 use Illuminate\Support\Facades\Route;
@@ -35,6 +37,8 @@ Route::middleware('auth')->group(function () {
 
     Route::get('/centre', ChoixCentre::class)->name('centre.choix');
     Route::get('/centres', GestionCentres::class)->name('centres.gestion');
+    Route::get('/centres/{centre}', VueCentre::class)->name('centres.show');
+    Route::get('/emplacements/{emplacement}', VueEmplacement::class)->name('emplacements.show');
     Route::get('/utilisateurs', Utilisateurs::class)->name('utilisateurs.index');
     Route::get('/membres', MesMembres::class)->name('membres.index');
 
@@ -44,7 +48,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/materiels/{materiel}', FicheMateriel::class)->name('materiels.show');
     Route::get('/materiels/{materiel}/photo', PhotoController::class)->name('materiels.photo');
 
-    Route::get('/codes', Codes::class)->name('codes.generer');
+    Route::get('/nomenclature', Nomenclature::class)->name('nomenclature');
 
     Route::get('/mon-materiel', MonMateriel::class)->name('mon-materiel');
     Route::get('/affectations', Affectations::class)->middleware('centre')->name('affectations.index');

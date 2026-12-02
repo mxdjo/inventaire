@@ -80,13 +80,17 @@ En plus de l'application, PostgreSQL refuse :
 
 ## Codes des articles
 
-Le format est **provisoire**, en attendant la nomenclature définitive. Il se règle dans [config/codes.php](config/codes.php) :
+Format de la fiche de codification ECK Côte d'Ivoire :
 
-- motif, par exemple `{CENTRE}-{TYPE}-{SEQ}`, qui donne `PALM-MOB-0001` ;
-- longueur du numéro ;
-- portée du compteur.
+| Type | Format | Exemple |
+|---|---|---|
+| Mobilier | `CATÉGORIE-SOUSCAT-CENTRE-SALLE-NNN` | `MOB-CHA-PALM-SWZ-002` |
+| Immobilier | `IMMO-CENTRE-NNN` | `IMMO-PALM-002` |
 
-La génération en masse se fait depuis **Matériel → Codes des articles**. L'attribution automatique à l'enregistrement s'active avec `CODES_AUTO=true`.
+- Le code est attribué **automatiquement à l'enregistrement** et **figé**. Changer de salle, de catégorie ou de sous-catégorie ne le modifie pas : l'emplacement actuel se lit dans l'application.
+- **Seul un changement de centre** produit un nouveau code. L'ancien est conservé (`anciens_codes`), reste cherchable et n'est jamais réutilisé.
+- Les catégories, les sous-catégories (types d'articles) et les codes des emplacements se gèrent dans **Matériel → Nomenclature** et **Matériel → Centres**. Seuls les administrateurs y ajoutent des termes, avec une abréviation proposée selon la règle de la fiche.
+- **Scinder un lot** (fiche d'un article) détache une partie du lot vers une nouvelle ligne, avec son propre code : autre salle, autre état ou autre responsable.
 
 ## Déploiement
 

@@ -31,6 +31,10 @@ enum ActionJournal: string
     case Suppression = 'Suppression';
     case Restauration = 'Restauration';
     case Code = 'Code';
+    case ChangementCentre = 'Changement de centre';
+    case Scission = 'Scission de lot';
+    case CategorieCreee = 'Catégorie créée';
+    case SousCategorieCreee = 'Sous-catégorie créée';
 
     // Transferts
     case TransfertDemande = 'Transfert demandé';

@@ -36,6 +36,27 @@
                     @error('designation') <div class="erreur">{{ $message }}</div> @enderror
                 </div>
                 <div>
+                    <label for="sous-cat">Type d’article (sous-catégorie) {!! $type === 'immobilier' ? '<span class="font-normal">(facultatif)</span>' : '' !!}</label>
+                    <select id="sous-cat" wire:model.live="sous_categorie_id">
+                        <option value="">— Choisir —</option>
+                        @foreach ($sousCategories as $s) <option value="{{ $s->id }}">{{ $s->nom }} ({{ $s->code }})</option> @endforeach
+                    </select>
+                    @error('sous_categorie_id') <div class="erreur">{{ $message }}</div> @enderror
+                </div>
+                <div>
+                    <label for="categorie">Catégorie {!! $type === 'immobilier' ? '<span class="font-normal">(facultatif)</span>' : '' !!}</label>
+                    <select id="categorie" wire:model="categorie_id">
+                        <option value="">— Choisir —</option>
+                        @foreach ($categories as $c) <option value="{{ $c->id }}">{{ $c->nom }} ({{ $c->code }})</option> @endforeach
+                    </select>
+                    @error('categorie_id') <div class="erreur">{{ $message }}</div> @enderror
+                </div>
+                <div>
+                    <label for="reference">Référence <span class="font-normal">(n° de série, modèle — facultatif)</span></label>
+                    <input id="reference" wire:model="reference" autocomplete="off">
+                    @error('reference') <div class="erreur">{{ $message }}</div> @enderror
+                </div>
+                <div>
                     <label for="quantite">Quantité</label>
                     <input id="quantite" type="number" min="1" inputmode="numeric" wire:model="quantite" required>
                     @error('quantite') <div class="erreur">{{ $message }}</div> @enderror
@@ -51,7 +72,7 @@
 
         <section class="carte">
             <h2 class="titre-section">Emplacement et responsable</h2>
-            <p class="discret">Ces champs sont conservés d’un article à l’autre.</p>
+            <p class="discret">Ces champs, ainsi que le type et la catégorie, sont conservés d’un article à l’autre.</p>
             <div class="grid gap-x-4 sm:grid-cols-2">
                 <div>
                     <label for="emplacement">Emplacement <span class="font-normal">{{ $type === 'immobilier' ? '(facultatif pour l’immobilier)' : '' }}</span></label>

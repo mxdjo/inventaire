@@ -17,14 +17,24 @@ class Emplacements
 {
     public function __construct(private Journal $journal) {}
 
-    public function creer(User $acteur, Centre $centre, string $nom): Emplacement
+    /** Sans code, un code de 3 lettres libre dans le centre est proposé automatiquement. */
+    public function creer(User $acteur, Centre $centre, string $nom, ?string $code = null): Emplacement
     {
         $this->autoriser($acteur);
         $nom = $this->valider($nom, $centre->id);
+        $code = mb_strtoupper(trim((string) $code)) ?: null;
+        if ($code !== null) {
+            Validator::make(['code' => $code], [
+                'code' => ['regex:/^[A-Z0-9]{3}$/', Rule::unique('emplacements', 'code')->where('centre_id', $centre->id)],
+            ], [
+                'code.regex' => 'Le code compte exactement 3 lettres majuscules (ou chiffres), sans accent.',
+                'code.unique' => 'Ce code est déjà utilisé dans ce centre.',
+            ])->validate();
+        }
 
-        return DB::transaction(function () use ($acteur, $centre, $nom) {
-            $emplacement = Emplacement::create(['centre_id' => $centre->id, 'nom' => $nom, 'created_by' => $acteur->id]);
-            $this->journal->enregistrer(ActionJournal::EmplacementCree, "{$centre->nom} : {$nom}", acteur: $acteur);
+        return DB::transaction(function () use ($acteur, $centre, $nom, $code) {
+            $emplacement = Emplacement::create(['centre_id' => $centre->id, 'nom' => $nom, 'code' => $code, 'created_by' => $acteur->id]);
+            $this->journal->enregistrer(ActionJournal::EmplacementCree, "{$centre->nom} : {$nom} ({$emplacement->code})", acteur: $acteur);
 
             return $emplacement;
         });

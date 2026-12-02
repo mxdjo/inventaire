@@ -11,6 +11,7 @@ use App\Livewire\Journal\Index as ListeJournal;
 use App\Livewire\Materiels\Index as ListeMateriels;
 use App\Livewire\Transferts\Index as ListeTransferts;
 use App\Models\Centre;
+use App\Models\Emplacement;
 use App\Models\Inventaire;
 use App\Models\Materiel;
 use App\Models\User;
@@ -47,6 +48,7 @@ class ExportController extends Controller
             'tous' => ['centre' => '*'],
             'centre' => ['centre' => (string) Centre::findOrFail((int) $request->query('centre_id'))->id],
             'responsable' => ['centre' => '*', 'responsable' => (string) User::findOrFail((int) $request->query('responsable_id'))->id],
+            'emplacement' => $this->filtresEmplacement((int) $request->query('emplacement_id')),
             default => [
                 'centre' => (string) $request->query('centre', '*'),
                 'type' => (string) $request->query('type', ''),
@@ -60,6 +62,9 @@ class ExportController extends Controller
 
         if (! $user->estAdmin()) {
             $perimetre = $user->name;
+        } elseif (($filtres['emplacement'] ?? '') !== '') {
+            $e = Emplacement::with('centre')->findOrFail((int) $filtres['emplacement']);
+            $perimetre = $e->centre->code_court.'-'.$e->nom;
         } elseif (($filtres['responsable'] ?? '') !== '') {
             $perimetre = User::findOrFail((int) $filtres['responsable'])->name;
         } elseif ($filtres['centre'] === '*') {
@@ -121,6 +126,14 @@ class ExportController extends Controller
         Gate::authorize('view', $inventaire);
 
         return $this->telecharger(new InventaireExport($inventaire), 'inventaire', $inventaire->nom);
+    }
+
+    /** @return array<string, string> */
+    private function filtresEmplacement(int $id): array
+    {
+        $e = Emplacement::findOrFail($id);
+
+        return ['centre' => (string) $e->centre_id, 'emplacement' => (string) $e->id];
     }
 
     /** Nom de fichier : {objet}-{périmètre}-{date}.xlsx, journalisé avant l'envoi. */

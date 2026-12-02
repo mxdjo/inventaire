@@ -28,3 +28,12 @@ function lignesExcel(TestResponse $reponse): array
 
     return IOFactory::load($fichier)->getActiveSheet()->toArray();
 }
+
+/** Valeurs d'une colonne (par son titre) d'un tableau lu par lignesExcel(), sans l'en-tête. */
+function colonneExcel(array $lignes, string $titre): array
+{
+    $i = array_search($titre, $lignes[0], true);
+    expect($i)->not->toBeFalse("Colonne « {$titre} » absente de l'export");
+
+    return array_column(array_slice($lignes, 1), $i);
+}

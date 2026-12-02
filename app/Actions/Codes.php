@@ -12,29 +12,29 @@ class Codes
     public function __construct(private CodeGenerator $generateur) {}
 
     /**
-     * Génération en masse des codes manquants (administrateur), du plus
-     * ancien au plus récent. Chaque attribution est journalisée.
+     * Attribue un code aux articles qui n'en ont pas (administrateur), du plus ancien
+     * au plus récent. Les articles incomplets (catégorie, sous-catégorie ou emplacement
+     * manquant pour du mobilier) sont ignorés et comptés.
      *
-     * @return int Nombre de codes générés.
+     * @return array{0: int, 1: int} [codes générés, articles incomplets]
      */
-    public function genererManquants(User $acteur, ?int $centreId = null): int
+    public function genererManquants(User $acteur, ?int $centreId = null): array
     {
         if (! $acteur->estAdmin()) {
             throw new AuthorizationException;
         }
 
-        $n = 0;
+        $generes = 0;
+        $incomplets = 0;
         Materiel::whereNull('code')
             ->when($centreId, fn ($q) => $q->where('centre_id', $centreId))
             ->orderBy('created_at')->orderBy('id')
-            ->select('id')
-            ->chunkById(200, function ($paquet) use ($acteur, &$n) {
+            ->chunkById(200, function ($paquet) use ($acteur, &$generes, &$incomplets) {
                 foreach ($paquet as $m) {
-                    $this->generateur->attribuer($m, $acteur);
-                    $n++;
+                    $this->generateur->attribuer($m, $acteur) ? $generes++ : $incomplets++;
                 }
             });
 
-        return $n;
+        return [$generes, $incomplets];
     }
 }

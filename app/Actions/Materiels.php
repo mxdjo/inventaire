@@ -7,9 +7,11 @@ use App\Enums\Etat;
 use App\Enums\TypeMateriel;
 use App\Exceptions\RegleMetierException;
 use App\Models\Affectation;
+use App\Models\Categorie;
 use App\Models\Centre;
 use App\Models\Emplacement;
 use App\Models\Materiel;
+use App\Models\SousCategorie;
 use App\Models\User;
 use App\Services\Codes\CodeGenerator;
 use App\Services\Journal;
@@ -37,6 +39,10 @@ class Materiels
     {
         return [
             'type' => ['required', Rule::enum(TypeMateriel::class)],
+            // Catégorie et sous-catégorie : obligatoires pour le mobilier (elles forment son code).
+            'categorie_id' => ['nullable', 'required_if:type,mobilier', 'integer', Rule::exists('categories', 'id')],
+            'sous_categorie_id' => ['nullable', 'required_if:type,mobilier', 'integer', Rule::exists('sous_categories', 'id')],
+            'reference' => ['nullable', 'string', 'max:120'],
             'designation' => ['required', 'string', 'max:255'],
             // Obligatoire pour le mobilier ; facultatif pour l'immobilier (bâtiment, forage…).
             'emplacement_id' => ['nullable', 'required_if:type,mobilier', 'integer', Rule::exists('emplacements', 'id')],
@@ -88,6 +94,7 @@ class Materiels
                     acteur: $acteur,
                 );
 
+                // Code attribué dès l'enregistrement, puis figé.
                 if (config('codes.auto_a_la_creation')) {
                     app(CodeGenerator::class)->attribuer($materiel, $acteur);
                     $materiel->refresh();
@@ -147,7 +154,8 @@ class Materiels
     {
         Gate::forUser($acteur)->authorize('update', $materiel);
 
-        $champs = ['type', 'emplacement_id', 'quantite', 'observations', 'date_acquisition'];
+        // Le code ne change pas : il est figé à la création (sauf changement de centre).
+        $champs = ['type', 'categorie_id', 'sous_categorie_id', 'reference', 'emplacement_id', 'quantite', 'observations', 'date_acquisition'];
         $donnees = array_intersect_key($this->nettoyer($donnees), array_flip($champs));
         $regles = array_intersect_key(self::regles(), $donnees);
         if (isset($regles['emplacement_id'])) {
@@ -173,10 +181,11 @@ class Materiels
             $modifs = [];
             foreach ($materiel->getDirty() as $champ => $valeur) {
                 $avant = $materiel->getOriginal($champ);
-                if ($champ === 'emplacement_id') {
-                    // Noms plutôt qu'identifiants, pour un journal lisible.
-                    $avant = $avant ? Emplacement::find($avant)?->nom : null;
-                    $valeur = $valeur ? Emplacement::find($valeur)?->nom : null;
+                // Noms plutôt qu'identifiants, pour un journal lisible.
+                $modele = ['emplacement_id' => Emplacement::class, 'categorie_id' => Categorie::class, 'sous_categorie_id' => SousCategorie::class][$champ] ?? null;
+                if ($modele) {
+                    $avant = $avant ? $modele::find($avant)?->nom : null;
+                    $valeur = $valeur ? $modele::find($valeur)?->nom : null;
                 }
                 $modifs[$champ] = [
                     'avant' => $avant instanceof \BackedEnum ? $avant->value : ($avant instanceof \DateTimeInterface ? $avant->format('Y-m-d') : $avant),
@@ -247,6 +256,107 @@ class Materiels
         );
     }
 
+    /**
+     * Déplacement vers un autre centre (administrateur). C'est le seul cas où le
+     * code change : l'ancien est conservé dans « anciens_codes » et n'est jamais réutilisé.
+     */
+    public function changerCentre(User $acteur, Materiel $materiel, Centre $centre, mixed $emplacementId): void
+    {
+        Gate::forUser($acteur)->authorize('update', $materiel);
+
+        $emplacementId = $emplacementId === '' ? null : $emplacementId;
+        if ($materiel->type === TypeMateriel::Mobilier && ! $emplacementId) {
+            throw ValidationException::withMessages(['emplacement_id' => 'Choisissez l’emplacement dans le nouveau centre.']);
+        }
+        $this->verifierEmplacement($emplacementId, $centre->id);
+
+        DB::transaction(function () use ($acteur, $materiel, $centre, $emplacementId) {
+            $materiel = Materiel::lockForUpdate()->findOrFail($materiel->id);
+            if ($materiel->centre_id === $centre->id) {
+                throw new RegleMetierException('L’article est déjà dans ce centre. Pour changer de salle, modifiez simplement son emplacement.');
+            }
+            $ancienCentre = $materiel->loadMissing('centre')->centre->nom;
+            $ancienCode = $materiel->code;
+
+            $materiel->fill(['centre_id' => $centre->id, 'emplacement_id' => $emplacementId])->save();
+            $materiel->unsetRelation('centre')->unsetRelation('emplacement');
+            $nouveauCode = app(CodeGenerator::class)->recoder($materiel);
+
+            $this->journal->enregistrer(
+                ActionJournal::ChangementCentre,
+                "{$ancienCentre} → {$centre->nom}".($ancienCode ? " · code {$ancienCode} → {$nouveauCode}" : ''),
+                $materiel->fresh(),
+                $materiel->responsable,
+                donnees: ['code' => ['avant' => $ancienCode, 'apres' => $nouveauCode]],
+                acteur: $acteur,
+            );
+        });
+    }
+
+    /**
+     * Scission d'un lot (administrateur) : une partie du lot devient une nouvelle
+     * ligne, avec son propre code, et éventuellement un autre emplacement, un autre
+     * état ou un autre responsable. Sert aussi à isoler la partie hors d'usage d'un lot.
+     *
+     * @param  array<string, mixed>  $donnees  quantite, emplacement_id, etat, responsable_id, observations
+     */
+    public function scinder(User $acteur, Materiel $materiel, array $donnees): Materiel
+    {
+        Gate::forUser($acteur)->authorize('update', $materiel);
+
+        if ($materiel->quantite < 2) {
+            throw new RegleMetierException('Un lot d’un seul article ne peut pas être scindé.');
+        }
+        $donnees = $this->nettoyer($donnees) + ['type' => $materiel->type->value];
+        $valides = Validator::make($donnees, [
+            'quantite' => ['required', 'integer', 'min:1', 'max:'.($materiel->quantite - 1)],
+            'type' => ['required'],
+            'emplacement_id' => self::regles()['emplacement_id'],
+            'etat' => ['required', Rule::enum(Etat::class)],
+            'responsable_id' => self::regles()['responsable_id'],
+            'observations' => ['nullable', 'string', 'max:5000'],
+        ], [
+            'quantite.max' => 'Il doit rester au moins un article dans le lot d’origine (au plus :max à détacher).',
+        ] + self::messages(), self::attributs() + ['quantite' => 'quantité à détacher'])->validate();
+        $this->verifierEmplacement($valides['emplacement_id'] ?? null, $materiel->centre_id);
+
+        return DB::transaction(function () use ($acteur, $materiel, $valides) {
+            $origine = Materiel::lockForUpdate()->findOrFail($materiel->id);
+            if ($valides['quantite'] >= $origine->quantite) {
+                throw new RegleMetierException('La quantité a changé entre-temps : il doit rester au moins un article dans le lot d’origine.');
+            }
+            $origine->update(['quantite' => $origine->quantite - $valides['quantite']]);
+
+            $nouveau = $origine->replicate(['code', 'anciens_codes', 'photo_path', 'created_at', 'updated_at']);
+            $nouveau->fill([
+                'quantite' => $valides['quantite'],
+                'emplacement_id' => $valides['emplacement_id'] ?? null,
+                'etat' => $valides['etat'],
+                'responsable_id' => $valides['responsable_id'] ?? null,
+                'observations' => $valides['observations'] ?? $origine->observations,
+                'enregistre_par' => $acteur->id,
+            ]);
+            $nouveau->photo_path = $this->photos->copier($origine->photo_path);
+            $nouveau->save();
+            $nouveau->refresh()->load('centre', 'responsable', 'emplacement');
+
+            if ($nouveau->responsable_id) {
+                Affectation::create([
+                    'materiel_id' => $nouveau->id, 'de_user_id' => null, 'a_user_id' => $nouveau->responsable_id,
+                    'effectue_par' => $acteur->id, 'origine' => 'creation',
+                ]);
+            }
+            $code = app(CodeGenerator::class)->attribuer($nouveau, $acteur);
+
+            $vers = collect([$nouveau->nom_emplacement, mb_strtolower($nouveau->etat->libelle())])->filter()->implode(', ');
+            $total = $origine->quantite + $valides['quantite'];
+            $this->journal->enregistrer(ActionJournal::Scission, "{$valides['quantite']} détaché(s) sur {$total} → nouvelle ligne {$code} ({$vers})", $origine, $origine->responsable, acteur: $acteur);
+            $this->journal->enregistrer(ActionJournal::Scission, "Ligne créée par scission du lot {$origine->code} · quantité {$valides['quantite']}", $nouveau, $nouveau->responsable, acteur: $acteur);
+
+            return $nouveau->fresh();
+        });
+    }
+
     /** Suppression logique (corbeille). Toujours signalée en alerte. */
     public function supprimer(User $acteur, Materiel $materiel, ?string $motif = null): void
     {
@@ -284,12 +394,12 @@ class Materiels
      */
     private function nettoyer(array $donnees): array
     {
-        foreach (['designation', 'observations'] as $champ) {
+        foreach (['designation', 'observations', 'reference'] as $champ) {
             if (isset($donnees[$champ]) && is_string($donnees[$champ])) {
                 $donnees[$champ] = trim($donnees[$champ]);
             }
         }
-        foreach (['responsable_id', 'emplacement_id', 'date_acquisition', 'observations'] as $champ) {
+        foreach (['responsable_id', 'emplacement_id', 'categorie_id', 'sous_categorie_id', 'reference', 'date_acquisition', 'observations'] as $champ) {
             if (array_key_exists($champ, $donnees) && $donnees[$champ] === '') {
                 $donnees[$champ] = null;
             }
@@ -309,7 +419,11 @@ class Materiels
     /** @return array<string, string> */
     public static function messages(): array
     {
-        return ['emplacement_id.required_if' => 'L’emplacement est obligatoire pour du mobilier.'];
+        return [
+            'emplacement_id.required_if' => 'L’emplacement est obligatoire pour du mobilier.',
+            'categorie_id.required_if' => 'La catégorie est obligatoire pour du mobilier.',
+            'sous_categorie_id.required_if' => 'La sous-catégorie (type d’article) est obligatoire pour du mobilier.',
+        ];
     }
 
     /** @return array<string, string> */
@@ -319,6 +433,9 @@ class Materiels
             'type' => 'type',
             'designation' => 'désignation',
             'emplacement_id' => 'emplacement',
+            'categorie_id' => 'catégorie',
+            'sous_categorie_id' => 'sous-catégorie',
+            'reference' => 'référence',
             'responsable_id' => 'responsable',
             'quantite' => 'quantité',
             'etat' => 'état',

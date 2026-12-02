@@ -28,7 +28,7 @@ test('la saisie en série conserve type, emplacement, responsable et date', func
         ->set('quantite', 2)
         ->call('enregistrer')
         ->assertHasNoErrors()
-        ->assertSet('info', 'Enregistré. Vous pouvez saisir le suivant.')
+        ->assertSet('info', 'Enregistré : code IMMO-'.$centre->code_court.'-001. Vous pouvez saisir le suivant.')
         ->assertSet('designation', '')
         ->assertSet('quantite', 1)
         ->assertSet('type', 'immobilier')

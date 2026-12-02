@@ -51,7 +51,7 @@
             <ul class="space-y-2 text-sm">
                 <li><a class="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-doux" href="{{ route('journal.index', ['alertes' => 1]) }}">
                     <span class="flex items-center gap-2"><x-icone nom="alerte" classe="size-4 text-ko" /> Alertes (7 derniers jours)</span><b class="tabular-nums">{{ $chiffres['alertes'] }}</b></a></li>
-                <li><a class="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-doux" href="{{ route('codes.generer') }}">
+                <li><a class="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-doux" href="{{ route('nomenclature') }}">
                     <span class="flex items-center gap-2"><x-icone nom="code" classe="size-4 text-primaire" /> Articles sans code</span><b class="tabular-nums">{{ $chiffres['sansCode'] }}</b></a></li>
                 <li><a class="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-doux" href="{{ route('materiels.index', ['centre' => '*', 'sans_responsable' => 1]) }}">
                     <span class="flex items-center gap-2"><x-icone nom="lien" classe="size-4 text-warn" /> Articles à affecter</span><b class="tabular-nums">{{ $chiffres['nonAffectes'] }}</b></a></li>

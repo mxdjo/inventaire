@@ -233,8 +233,9 @@ describe('gel à la clôture', function () {
 
     test('l’export du matériel indique le dernier inventaire', function () {
         $lignes = lignesExcel($this->actingAs($this->controle)->get(route('materiels.export', ['centre' => '*'])));
-        $chaise = collect($lignes)->first(fn ($l) => $l[3] === 'Chaise');
-        expect($chaise[12])->toBe('Inventaire T4 2026')->and($chaise[13])->toBe('Conforme');
+        $i = array_search('Chaise', colonneExcel($lignes, 'Désignation'), true);
+        expect(colonneExcel($lignes, 'Dernier inventaire')[$i])->toBe('Inventaire T4 2026')
+            ->and(colonneExcel($lignes, 'Résultat au dernier inventaire')[$i])->toBe('Conforme');
     });
 });
 

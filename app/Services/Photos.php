@@ -43,6 +43,21 @@ class Photos
         return preg_replace('#^materiels/#', 'materiels/vignettes/', $chemin);
     }
 
+    /** Copie une photo (et sa vignette) pour une nouvelle ligne, ex. après une scission de lot. */
+    public function copier(?string $chemin): ?string
+    {
+        if (! $chemin || ! Storage::disk(self::DISQUE)->exists($chemin)) {
+            return null;
+        }
+        $copie = 'materiels/'.Str::uuid().'.jpg';
+        Storage::disk(self::DISQUE)->copy($chemin, $copie);
+        if (Storage::disk(self::DISQUE)->exists($this->vignette($chemin))) {
+            Storage::disk(self::DISQUE)->copy($this->vignette($chemin), $this->vignette($copie));
+        }
+
+        return $copie;
+    }
+
     public function supprimer(?string $chemin): void
     {
         if ($chemin) {

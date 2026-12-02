@@ -30,6 +30,12 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $date_acquisition
  * @property string|null $photo_path
  * @property string|null $code
+ * @property array<int, string>|null $anciens_codes
+ * @property string|null $reference
+ * @property int|null $categorie_id
+ * @property int|null $sous_categorie_id
+ * @property-read Categorie|null $categorie
+ * @property-read SousCategorie|null $sousCategorie
  * @property int $enregistre_par
  * @property Carbon $created_at
  * @property Carbon|null $deleted_at
@@ -48,8 +54,8 @@ class Materiel extends Model
     public const DELAI_RENOMMAGE_MINUTES = 60;
 
     protected $fillable = [
-        'centre_id', 'type', 'designation', 'emplacement_id', 'responsable_id', 'quantite',
-        'etat', 'observations', 'date_acquisition', 'photo_path', 'code', 'enregistre_par',
+        'centre_id', 'type', 'categorie_id', 'sous_categorie_id', 'designation', 'reference', 'emplacement_id', 'responsable_id', 'quantite',
+        'etat', 'observations', 'date_acquisition', 'photo_path', 'code', 'anciens_codes', 'enregistre_par',
     ];
 
     protected function casts(): array
@@ -59,12 +65,23 @@ class Materiel extends Model
             'etat' => Etat::class,
             'quantite' => 'integer',
             'date_acquisition' => 'date',
+            'anciens_codes' => 'array',
         ];
     }
 
     public function centre(): BelongsTo
     {
         return $this->belongsTo(Centre::class);
+    }
+
+    public function categorie(): BelongsTo
+    {
+        return $this->belongsTo(Categorie::class);
+    }
+
+    public function sousCategorie(): BelongsTo
+    {
+        return $this->belongsTo(SousCategorie::class);
     }
 
     public function emplacement(): BelongsTo
@@ -141,9 +158,11 @@ class Materiel extends Model
         }
         $motif = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $texte).'%';
         $query->where(function (Builder $q) use ($motif) {
-            foreach (['designation', 'code', 'observations'] as $colonne) {
+            foreach (['designation', 'code', 'reference', 'observations'] as $colonne) {
                 $q->orWhereRaw("unaccent(coalesce({$colonne}, '')) ILIKE unaccent(?)", [$motif]);
             }
+            // Un ancien code (avant un changement de centre) retrouve aussi l'article.
+            $q->orWhereRaw("coalesce(anciens_codes::text, '') ILIKE ?", [$motif]);
             $q->orWhereHas('emplacement', fn (Builder $e) => $e->whereRaw('unaccent(nom) ILIKE unaccent(?)', [$motif]));
             $q->orWhereHas('responsable', fn (Builder $r) => $r->whereRaw('unaccent(name) ILIKE unaccent(?)', [$motif]));
         });
