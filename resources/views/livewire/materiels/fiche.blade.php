@@ -42,6 +42,18 @@
             @endcan
         </div>
 
+        @can('affecter', $m)
+            <div class="mt-3 flex flex-wrap items-center gap-2">
+                <label for="affecter" class="m-0">Responsable :</label>
+                <select id="affecter" class="sm:w-72!" wire:change="affecter($event.target.value)">
+                    <option value="">— Non affecté —</option>
+                    @foreach ($utilisateurs as $u)
+                        <option value="{{ $u->id }}" @selected($m->responsable_id === $u->id)>{{ $u->name }}</option>
+                    @endforeach
+                </select>
+            </div>
+        @endcan
+
         @if ($renommage)
             <form class="mt-3 flex flex-wrap gap-2" wire:submit="renommer">
                 <input class="flex-1" wire:model="nouveauNom" aria-label="Nouvelle désignation" required>

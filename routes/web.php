@@ -2,11 +2,13 @@
 
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\PhotoController;
+use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
 use App\Livewire\Materiels\Corbeille;
 use App\Livewire\Materiels\Creer as CreerMateriel;
 use App\Livewire\Materiels\Fiche as FicheMateriel;
 use App\Livewire\Materiels\Index as ListeMateriels;
+use App\Livewire\MonMateriel\Index as MonMateriel;
 use App\Livewire\Utilisateurs\Index as Utilisateurs;
 use Illuminate\Support\Facades\Route;
 
@@ -28,6 +30,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/materiels/corbeille', Corbeille::class)->name('materiels.corbeille');
     Route::get('/materiels/{materiel}', FicheMateriel::class)->name('materiels.show');
     Route::get('/materiels/{materiel}/photo', PhotoController::class)->name('materiels.photo');
+
+    Route::get('/mon-materiel', MonMateriel::class)->name('mon-materiel');
+    Route::get('/affectations', Affectations::class)->middleware('centre')->name('affectations.index');
 
     Route::get('/exports/materiel', [ExportController::class, 'materiels'])->name('materiels.export');
 });

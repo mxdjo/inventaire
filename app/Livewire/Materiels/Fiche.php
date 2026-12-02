@@ -2,10 +2,12 @@
 
 namespace App\Livewire\Materiels;
 
+use App\Actions\Affectations;
 use App\Actions\Materiels;
 use App\Enums\TypeMateriel;
 use App\Livewire\Concerns\ActionsSurMateriel;
 use App\Models\Materiel;
+use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
@@ -104,6 +106,12 @@ class Fiche extends Component
         return null;
     }
 
+    public function affecter(Affectations $affectations, string $userId): void
+    {
+        $nouveau = $userId === '' ? null : User::findOrFail((int) $userId);
+        $this->tenter(fn () => $affectations->affecter(Auth::user(), $this->materiel, $nouveau), 'Affectation enregistrée.');
+    }
+
     public function render()
     {
         $this->materiel->refresh()->load(['centre', 'responsable', 'auteur', 'affectations.a', 'affectations.de', 'affectations.auteur']);
@@ -112,6 +120,7 @@ class Fiche extends Component
             'm' => $this->materiel,
             'journal' => $this->materiel->journal()->limit(200)->get(),
             'types' => TypeMateriel::cases(),
+            'utilisateurs' => Auth::user()->estAdmin() ? User::where('actif', true)->orderBy('name')->get() : collect(),
         ])->title($this->materiel->designation);
     }
 }
