@@ -38,6 +38,14 @@ return [
             'report' => false,
         ],
 
+        // Destination des sauvegardes. En production : un dossier hors de
+        // l'application (BACKUP_PATH=/var/backups/eck), idéalement un autre disque.
+        'sauvegardes' => [
+            'driver' => 'local',
+            'root' => env('BACKUP_PATH') ?: storage_path('app/sauvegardes'),
+            'throw' => true,
+        ],
+
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),

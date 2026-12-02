@@ -46,8 +46,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/journal', Journal::class)->name('journal.index');
     Route::get('/transferts', Transferts::class)->name('transferts.index');
 
-    Route::get('/exports/inventaires/{inventaire}', [ExportController::class, 'inventaire'])->name('inventaires.export');
-    Route::get('/exports/journal', [ExportController::class, 'journal'])->name('journal.export');
-    Route::get('/exports/transferts', [ExportController::class, 'transferts'])->name('transferts.export');
-    Route::get('/exports/materiel', [ExportController::class, 'materiels'])->name('materiels.export');
+    // Exports : 30 par minute et par utilisateur.
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::get('/exports/inventaires/{inventaire}', [ExportController::class, 'inventaire'])->name('inventaires.export');
+        Route::get('/exports/journal', [ExportController::class, 'journal'])->name('journal.export');
+        Route::get('/exports/transferts', [ExportController::class, 'transferts'])->name('transferts.export');
+        Route::get('/exports/materiel', [ExportController::class, 'materiels'])->name('materiels.export');
+    });
 });
