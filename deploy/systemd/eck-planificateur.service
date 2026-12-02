@@ -1,5 +1,5 @@
 [Unit]
-Description=Inventaire ECK : planificateur Laravel (sauvegardes, contrôles)
+Description=Gestion du patrimoine ECK : planificateur Laravel (sauvegardes, contrôles)
 After=network.target postgresql.service
 
 [Service]

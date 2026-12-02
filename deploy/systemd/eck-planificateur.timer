@@ -1,5 +1,5 @@
 [Unit]
-Description=Inventaire ECK : planificateur chaque minute
+Description=Gestion du patrimoine ECK : planificateur chaque minute
 
 [Timer]
 OnCalendar=*-*-* *:*:00

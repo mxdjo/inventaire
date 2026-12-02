@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installation du serveur AlmaLinux 10 (LEMP) pour l'Inventaire ECK.
+# Installation du serveur AlmaLinux 10 (LEMP) pour la Gestion du patrimoine ECK.
 # À lancer UNE fois, en root, sur un serveur vierge :
 #   sudo bash deploy/1-installer-serveur.sh
 set -euo pipefail
@@ -49,7 +49,7 @@ systemctl restart postgresql
 echo "==> PHP-FPM (utilisateur nginx) et php.ini"
 sed -i -E 's/^user = .*/user = nginx/; s/^group = .*/group = nginx/' /etc/php-fpm.d/www.conf
 cat > /etc/php.d/99-eck.ini <<'INI'
-; Inventaire ECK
+; Gestion du patrimoine ECK
 date.timezone = Africa/Abidjan
 expose_php = Off
 memory_limit = 256M

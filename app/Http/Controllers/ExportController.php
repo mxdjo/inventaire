@@ -30,22 +30,38 @@ class ExportController extends Controller
 {
     public function __construct(private Journal $journal) {}
 
+    /**
+     * Export du matériel. Périmètre au choix (administrateur) :
+     *  - perimetre=tous          : tout le matériel, tous centres ;
+     *  - perimetre=centre        : un centre (centre_id) ;
+     *  - perimetre=responsable   : le matériel d'un responsable (responsable_id) ;
+     *  - sans « perimetre »      : la liste affichée, avec ses filtres.
+     * Un utilisateur non administrateur n'exporte jamais que son propre matériel.
+     */
     public function materiels(Request $request): BinaryFileResponse
     {
         Gate::authorize('viewAny', Materiel::class);
-
-        $filtres = [
-            'centre' => (string) $request->query('centre', '*'),
-            'type' => (string) $request->query('type', ''),
-            'q' => (string) $request->query('q', ''),
-            'etat' => (string) $request->query('etat', ''),
-            'sans_responsable' => $request->boolean('sans_responsable'),
-            'tri' => (string) $request->query('tri', 'recent'),
-        ];
         $user = $request->user();
+
+        $filtres = match ($user->estAdmin() ? $request->query('perimetre') : null) {
+            'tous' => ['centre' => '*'],
+            'centre' => ['centre' => (string) Centre::findOrFail((int) $request->query('centre_id'))->id],
+            'responsable' => ['centre' => '*', 'responsable' => (string) User::findOrFail((int) $request->query('responsable_id'))->id],
+            default => [
+                'centre' => (string) $request->query('centre', '*'),
+                'type' => (string) $request->query('type', ''),
+                'q' => (string) $request->query('q', ''),
+                'etat' => (string) $request->query('etat', ''),
+                'sans_responsable' => $request->boolean('sans_responsable'),
+                'responsable' => $user->estAdmin() ? (string) $request->query('responsable', '') : '',
+                'tri' => (string) $request->query('tri', 'recent'),
+            ],
+        };
 
         if (! $user->estAdmin()) {
             $perimetre = $user->name;
+        } elseif (($filtres['responsable'] ?? '') !== '') {
+            $perimetre = User::findOrFail((int) $filtres['responsable'])->name;
         } elseif ($filtres['centre'] === '*') {
             $perimetre = 'tous-centres';
         } else {

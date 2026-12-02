@@ -1,9 +1,12 @@
 <?php
 
 use App\Actions\Comptes;
+use App\Actions\Coordinations;
+use App\Enums\FonctionCoordination;
 use App\Enums\Role;
 use App\Exceptions\RegleMetierException;
 use App\Livewire\Utilisateurs\Index;
+use App\Models\Coordination;
 use App\Models\Journal;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -19,9 +22,11 @@ function comptes(): Comptes
 test('un administrateur crée un compte avec mot de passe provisoire à changer', function () {
     $admin = admin();
 
-    [$user, $provisoire] = comptes()->creer($admin, ['name' => 'Awa Koné', 'identifiant' => 'Awa.Kone', 'role' => 'responsable']);
+    $coord = Coordination::create(['nom' => 'Jeunesse']);
+    [$user, $provisoire] = comptes()->creer($admin, ['name' => 'Awa Koné', 'identifiant' => 'Awa.Kone', 'role' => 'responsable', 'coordination_id' => $coord->id, 'fonction' => 'adjoint']);
 
     expect($user->identifiant)->toBe('awa.kone')
+        ->and($user->rattachement())->toBe('Jeunesse · Adjoint(e)')
         ->and($user->role)->toBe(Role::Responsable)
         ->and($user->doit_changer_mot_de_passe)->toBeTrue()
         ->and(strlen($provisoire))->toBe(12)
@@ -77,13 +82,15 @@ test('réinitialiser un mot de passe impose un nouveau changement', function () 
 
 test('l’écran Utilisateurs est réservé aux administrateurs', function () {
     $this->actingAs(responsable())->get('/utilisateurs')->assertForbidden();
-    $this->actingAs(admin())->get('/utilisateurs')->assertOk()->assertSee('Nouvel utilisateur');
+    $this->actingAs(admin())->get('/utilisateurs')->assertOk()->assertSee('Nouveau compte');
 });
 
 test('création depuis l’écran : le mot de passe provisoire est affiché une fois', function () {
     $this->actingAs(admin());
 
+    $coord = Coordination::create(['nom' => 'Logistique']);
     Livewire::test(Index::class)
+        ->set('coordination_id', (string) $coord->id)
         ->set('name', 'Koffi Yao')
         ->set('identifiant', 'koffi')
         ->set('role', 'responsable')
@@ -105,4 +112,33 @@ test('suppression depuis l’écran avec étape de confirmation', function () {
         ->assertSee('Confirmer la suppression ?')
         ->call('supprimer', $cible->id)
         ->assertSet('info', 'Compte supprimé.');
+});
+
+test('un utilisateur doit avoir une coordination et une fonction ; pas un administrateur', function () {
+    expect(fn () => comptes()->creer(admin(), ['name' => 'X', 'identifiant' => 'x', 'role' => 'responsable']))
+        ->toThrow(ValidationException::class);
+
+    $coord = Coordination::create(['nom' => 'Jeunesse']);
+    [$adm] = comptes()->creer(admin(), ['name' => 'Chef', 'identifiant' => 'chef', 'role' => 'admin', 'coordination_id' => $coord->id, 'fonction' => 'membre']);
+    expect($adm->coordination_id)->toBeNull()->and($adm->fonction)->toBeNull();
+});
+
+test('changement de coordination et de fonction, journalisé', function () {
+    $a = Coordination::create(['nom' => 'Jeunesse']);
+    $b = Coordination::create(['nom' => 'Logistique']);
+    $cible = responsable(['coordination_id' => $a->id, 'fonction' => 'membre']);
+
+    comptes()->changerRattachement(admin(), $cible, $b->id, FonctionCoordination::Responsable);
+
+    expect($cible->fresh()->load('coordination')->rattachement())->toBe('Logistique · Responsable de coordination');
+    expect(Journal::where('action', 'Compte modifié')->sole()->detail)->toContain('Jeunesse · Membre → Logistique');
+});
+
+test('les coordinations sont créées par un administrateur, noms uniques', function () {
+    app(Coordinations::class)->creer(admin(), '  Jeunesse  ');
+    expect(Coordination::sole()->nom)->toBe('Jeunesse')
+        ->and(Journal::where('action', 'Coordination créée')->exists())->toBeTrue();
+
+    expect(fn () => app(Coordinations::class)->creer(admin(), 'Jeunesse'))->toThrow(ValidationException::class)
+        ->and(fn () => app(Coordinations::class)->creer(responsable(), 'Autre'))->toThrow(AuthorizationException::class);
 });

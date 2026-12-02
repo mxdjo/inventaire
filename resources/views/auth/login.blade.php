@@ -7,7 +7,7 @@
             @else
                 <span class="mx-auto flex size-14 items-center justify-center rounded-2xl bg-primaire text-lg font-bold text-sur-primaire">ECK</span>
             @endif
-            <h1 class="mt-4 text-xl font-semibold">Inventaire du matériel</h1>
+            <h1 class="mt-4 text-xl font-semibold">Gestion du patrimoine</h1>
             <p class="discret">Connectez-vous pour continuer</p>
         </div>
 

@@ -32,6 +32,10 @@ class Index extends Component
     #[Url(as: 'etat')]
     public string $etat = '';
 
+    /** Identifiant du responsable (administrateur uniquement). */
+    #[Url(as: 'responsable')]
+    public string $responsable = '';
+
     #[Url(as: 'sans_responsable')]
     public bool $sansResponsable = false;
 
@@ -68,6 +72,7 @@ class Index extends Component
             'q' => $this->q,
             'etat' => $this->etat,
             'sans_responsable' => $this->sansResponsable,
+            'responsable' => Auth::user()->estAdmin() ? $this->responsable : '',
             'tri' => $this->tri,
         ];
     }
@@ -90,8 +95,9 @@ class Index extends Component
             ->when($type !== '', fn (Builder $q) => $q->where('type', $type))
             ->when(in_array($etat, ['bon', 'pas_bon'], true), fn (Builder $q) => $q->where('etat', $etat))
             ->when(! empty($filtres['sans_responsable']), fn (Builder $q) => $q->whereNull('responsable_id'))
+            ->when(($filtres['responsable'] ?? '') !== '', fn (Builder $q) => $q->where('responsable_id', (int) $filtres['responsable']))
             ->recherche((string) ($filtres['q'] ?? ''))
-            ->with(['centre', 'responsable', 'auteur']);
+            ->with(['centre', 'responsable.coordination', 'auteur']);
 
         match ($filtres['tri'] ?? 'recent') {
             'designation' => $requete->orderBy('designation'),
@@ -106,7 +112,7 @@ class Index extends Component
 
     public function effacerFiltres(): void
     {
-        $this->reset('type', 'q', 'etat', 'sansResponsable');
+        $this->reset('type', 'q', 'etat', 'sansResponsable', 'responsable');
         $this->resetPage();
     }
 
@@ -119,7 +125,11 @@ class Index extends Component
             'filtres' => $filtres,
             'centres' => Centre::orderBy('nom')->get(),
             'types' => TypeMateriel::cases(),
-            'filtresActifs' => $this->type !== '' || $this->q !== '' || $this->etat !== '' || $this->sansResponsable,
+            'filtresActifs' => $this->type !== '' || $this->q !== '' || $this->etat !== '' || $this->sansResponsable || $this->responsable !== '',
+            // Personnes ayant (ou ayant pu avoir) du matériel : choix du filtre et de l'export par responsable.
+            'responsables' => Auth::user()->estAdmin()
+                ? User::with('coordination')->where('actif', true)->orderBy('name')->get()
+                : collect(),
             'centreDeTravail' => CentreDeTravail::actuel(),
         ]);
     }

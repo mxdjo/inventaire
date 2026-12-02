@@ -38,7 +38,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="#1b76b8">
-    <title>{{ $titrePage ? $titrePage.' · ' : '' }}Inventaire du matériel ECK</title>
+    <title>{{ $titrePage ? $titrePage.' · ' : '' }}Gestion du patrimoine ECK</title>
     @if (is_file(public_path('images/favicon.png')))
         <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
         <link rel="apple-touch-icon" href="{{ asset('images/logo.png') }}">
@@ -72,7 +72,7 @@
                 @else
                     <span class="flex size-9 flex-none items-center justify-center rounded-lg bg-primaire text-sm font-bold text-sur-primaire">ECK</span>
                 @endif
-                <span class="truncate font-semibold leading-tight">Inventaire<span class="hidden sm:inline"> du matériel</span></span>
+                <span class="truncate font-semibold leading-tight"><span class="hidden sm:inline">Gestion du </span><span class="sm:hidden">P</span><span class="hidden sm:inline">p</span>atrimoine</span>
             </a>
 
             <div class="ml-auto flex min-w-0 items-center gap-1.5">

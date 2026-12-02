@@ -3,8 +3,10 @@
 namespace App\Actions;
 
 use App\Enums\ActionJournal;
+use App\Enums\FonctionCoordination;
 use App\Enums\Role;
 use App\Exceptions\RegleMetierException;
+use App\Models\Coordination;
 use App\Models\User;
 use App\Services\Journal;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +38,12 @@ class Comptes
             'name' => ['required', 'string', 'max:255'],
             'identifiant' => ['required', 'string', 'max:60', 'regex:/^[a-z0-9._-]+$/', Rule::unique('users', 'identifiant')],
             'role' => ['required', Rule::enum(Role::class)],
+            // Un utilisateur appartient à une coordination, avec une fonction ; pas un administrateur.
+            'coordination_id' => ['nullable', 'required_if:role,responsable', 'integer', Rule::exists('coordinations', 'id')],
+            'fonction' => ['nullable', 'required_if:role,responsable', Rule::enum(FonctionCoordination::class)],
         ], [
+            'coordination_id.required_if' => 'Choisissez la coordination de cet utilisateur.',
+            'fonction.required_if' => 'Choisissez sa fonction dans la coordination.',
             'identifiant.regex' => 'L’identifiant ne peut contenir que des lettres minuscules sans accent, des chiffres, des points, tirets ou soulignés.',
             'identifiant.unique' => 'Cet identifiant existe déjà.',
         ])->validate();
@@ -48,15 +55,18 @@ class Comptes
                 'name' => trim($donnees['name']),
                 'identifiant' => $donnees['identifiant'],
                 'role' => $donnees['role'],
+                'coordination_id' => $donnees['role'] === Role::Admin->value ? null : ($donnees['coordination_id'] ?? null),
+                'fonction' => $donnees['role'] === Role::Admin->value ? null : ($donnees['fonction'] ?? null),
                 'password' => $provisoire,
                 'actif' => true,
                 'doit_changer_mot_de_passe' => true,
                 'created_by' => $acteur->id,
             ]);
 
+            $user->load('coordination');
             $this->journal->enregistrer(
                 ActionJournal::CompteCree,
-                "{$user->name} ({$user->identifiant}) · rôle ".mb_strtolower($user->role->libelle()),
+                "{$user->name} ({$user->identifiant}) · ".mb_strtolower($user->role->libelle()).($user->rattachement() ? ' · '.$user->rattachement() : ''),
                 acteur: $acteur,
             );
 
@@ -79,13 +89,35 @@ class Comptes
 
         DB::transaction(function () use ($acteur, $cible, $role) {
             $ancien = $cible->role;
-            $cible->update(['role' => $role]);
+            $cible->update(['role' => $role] + ($role === Role::Admin ? ['coordination_id' => null, 'fonction' => null] : []));
             $this->journal->enregistrer(
                 ActionJournal::CompteModifie,
                 "{$cible->name} : rôle {$ancien->libelle()} → {$role->libelle()}",
                 acteur: $acteur,
                 donnees: ['role' => ['avant' => $ancien->value, 'apres' => $role->value]],
             );
+        });
+    }
+
+    /** Coordination et fonction d'un utilisateur (non administrateur). */
+    public function changerRattachement(User $acteur, User $cible, ?int $coordinationId, ?FonctionCoordination $fonction): void
+    {
+        Gate::forUser($acteur)->authorize('update', $cible);
+
+        if ($cible->estAdmin()) {
+            throw new RegleMetierException('Un administrateur n’est rattaché à aucune coordination.');
+        }
+        if ($coordinationId === null || $fonction === null) {
+            throw new RegleMetierException('Un utilisateur doit avoir une coordination et une fonction.');
+        }
+
+        DB::transaction(function () use ($acteur, $cible, $coordinationId, $fonction) {
+            $avant = $cible->load('coordination')->rattachement();
+            $cible->update(['coordination_id' => Coordination::findOrFail($coordinationId)->id, 'fonction' => $fonction]);
+            $apres = $cible->load('coordination')->rattachement();
+            if ($avant !== $apres) {
+                $this->journal->enregistrer(ActionJournal::CompteModifie, "{$cible->name} : {$avant} → {$apres}", acteur: $acteur);
+            }
         });
     }
 

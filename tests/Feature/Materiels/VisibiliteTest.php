@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Materiels\Index;
+use App\Models\Coordination;
 use App\Models\Journal;
 use App\Models\Materiel;
 use App\Services\Photos;
@@ -66,7 +67,7 @@ test('l’export administrateur filtré par centre : colonnes, nom de fichier et
     $reponse = $this->actingAs(admin())->get(route('materiels.export', ['centre' => $centre->id]));
 
     $lignes = lignesExcel($reponse);
-    expect($lignes[0])->toBe(['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Quantité', 'État', 'Observations',
+    expect($lignes[0])->toBe(['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Coordination', 'Quantité', 'État', 'Observations',
         'Date d’acquisition', 'Affecté le', 'Dernier inventaire', 'Résultat au dernier inventaire', 'Enregistré par', 'Date d’enregistrement'])
         ->and(count($lignes))->toBe(2)
         ->and($lignes[1][1])->toBe($centre->nom);
@@ -81,4 +82,34 @@ test('recherche insensible aux accents et à la casse', function () {
     Livewire::test(Index::class)->set('centre', '*')->set('q', 'CHATEAU')
         ->assertSee('Château d’eau')
         ->assertDontSee('Chaise d’Awa');
+});
+
+describe('choix du périmètre de l’export', function () {
+    test('un centre', function () {
+        $autre = Materiel::factory()->create(['designation' => 'Banc ailleurs']);
+        $lignes = lignesExcel($reponse = $this->actingAs(admin())->get(route('materiels.export', ['perimetre' => 'centre', 'centre_id' => $autre->centre_id])));
+
+        expect(array_column(array_slice($lignes, 1), 3))->toBe(['Banc ailleurs']);
+        expect($reponse->headers->get('content-disposition'))->toContain('materiel-'.Str::slug($autre->centre->nom));
+    });
+
+    test('un responsable, avec sa coordination', function () {
+        $coord = Coordination::create(['nom' => 'Jeunesse']);
+        $this->awa->update(['coordination_id' => $coord->id, 'fonction' => 'responsable']);
+        $lignes = lignesExcel($reponse = $this->actingAs(admin())->get(route('materiels.export', ['perimetre' => 'responsable', 'responsable_id' => $this->awa->id])));
+
+        expect(array_column(array_slice($lignes, 1), 3))->toBe(['Chaise d’Awa'])
+            ->and($lignes[1][6])->toBe('Jeunesse');
+        expect($reponse->headers->get('content-disposition'))->toContain('materiel-awa-');
+    });
+
+    test('tous les centres', function () {
+        $lignes = lignesExcel($this->actingAs(admin())->get(route('materiels.export', ['perimetre' => 'tous'])));
+        expect(count($lignes))->toBe(3);
+    });
+
+    test('un responsable ne peut pas exporter le matériel d’un autre en choisissant le périmètre', function () {
+        $lignes = lignesExcel($this->actingAs($this->awa)->get(route('materiels.export', ['perimetre' => 'responsable', 'responsable_id' => $this->koffi->id])));
+        expect(array_column(array_slice($lignes, 1), 3))->toBe(['Chaise d’Awa']);
+    });
 });

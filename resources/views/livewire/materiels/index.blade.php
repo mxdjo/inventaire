@@ -21,13 +21,39 @@
             </p>
         </div>
         <div class="flex flex-wrap gap-2">
-            <a class="btn" href="{{ route('materiels.export', array_filter($filtres)) }}"><x-icone nom="telecharger" classe="size-4" /> Exporter en Excel</a>
+            @if ($estAdmin)
+                {{-- Choix du périmètre de l'export --}}
+                <details class="relative">
+                    <summary class="btn list-none cursor-pointer [&::-webkit-details-marker]:hidden"><x-icone nom="telecharger" classe="size-4" /> Exporter en Excel</summary>
+                    <form method="GET" action="{{ route('materiels.export') }}" class="absolute right-0 z-20 mt-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-bordure bg-carte p-4 shadow-lg"
+                          x-data="{ perimetre: '' }">
+                        <p class="titre-section mb-2">Que voulez-vous exporter ?</p>
+                        <label class="m-0 flex items-center gap-2 py-1 font-normal text-texte"><input type="radio" name="perimetre" value="" x-model="perimetre" checked> La liste affichée (filtres actuels)</label>
+                        <label class="m-0 flex items-center gap-2 py-1 font-normal text-texte"><input type="radio" name="perimetre" value="tous" x-model="perimetre"> Tous les centres</label>
+                        <label class="m-0 flex items-center gap-2 py-1 font-normal text-texte"><input type="radio" name="perimetre" value="centre" x-model="perimetre"> Un centre</label>
+                        <select name="centre_id" class="mt-1 mb-2" x-show="perimetre === 'centre'" x-bind:disabled="perimetre !== 'centre'" aria-label="Centre à exporter">
+                            @foreach ($centres as $c) <option value="{{ $c->id }}">{{ $c->nom }}</option> @endforeach
+                        </select>
+                        <label class="m-0 flex items-center gap-2 py-1 font-normal text-texte"><input type="radio" name="perimetre" value="responsable" x-model="perimetre"> Un responsable</label>
+                        <select name="responsable_id" class="mt-1 mb-2" x-show="perimetre === 'responsable'" x-bind:disabled="perimetre !== 'responsable'" aria-label="Responsable à exporter">
+                            @foreach ($responsables as $u) <option value="{{ $u->id }}">{{ $u->name }}{{ $u->coordination ? ' · '.$u->coordination->nom : '' }}</option> @endforeach
+                        </select>
+                        {{-- Filtres de la liste, utilisés pour « la liste affichée » --}}
+                        @foreach (array_filter($filtres) as $cle => $valeur)
+                            <input type="hidden" name="{{ $cle }}" value="{{ $valeur }}" x-bind:disabled="perimetre !== ''">
+                        @endforeach
+                        <button class="btn-primaire mt-3 w-full" type="submit"><x-icone nom="telecharger" classe="size-4" /> Télécharger</button>
+                    </form>
+                </details>
+            @else
+                <a class="btn" href="{{ route('materiels.export') }}"><x-icone nom="telecharger" classe="size-4" /> Exporter en Excel</a>
+            @endif
         </div>
     </div>
 
     {{-- Filtres --}}
     <div class="carte">
-        <div class="grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1.2fr_1fr_1fr]">
+        <div class="grid grid-cols-2 gap-3 lg:grid-cols-[2fr_1.2fr_1fr_1fr_1.3fr]">
             <div class="relative col-span-2 lg:col-span-1">
                 <label for="f-q" class="sr-only">Recherche</label>
                 <x-icone nom="recherche" classe="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-discret" />
@@ -58,6 +84,15 @@
                     <option value="pas_bon">Pas bon</option>
                 </select>
             </div>
+            @if ($estAdmin)
+                <div class="col-span-2 lg:col-span-1">
+                    <label for="f-resp" class="sr-only">Responsable</label>
+                    <select id="f-resp" wire:model.live="responsable">
+                        <option value="">Tous les responsables</option>
+                        @foreach ($responsables as $u) <option value="{{ $u->id }}">{{ $u->name }}{{ $u->coordination ? ' · '.$u->coordination->nom : '' }}</option> @endforeach
+                    </select>
+                </div>
+            @endif
         </div>
         <div class="mt-3 flex flex-wrap items-center gap-4">
             @if ($estAdmin)

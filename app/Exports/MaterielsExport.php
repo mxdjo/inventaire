@@ -8,14 +8,14 @@ use Maatwebsite\Excel\Concerns\FromQuery;
 
 class MaterielsExport extends ExportEck implements FromQuery
 {
-    protected array $colonnesDate = ['J', 'K', 'O'];
+    protected array $colonnesDate = ['K', 'L', 'P'];
 
     /** @param  Builder<Materiel>  $requete  Requête déjà filtrée par Materiel::visiblePour(). */
     public function __construct(private Builder $requete) {}
 
     public function query(): Builder
     {
-        return $this->requete->clone()->with(['centre', 'responsable', 'auteur', 'derniereAffectation', 'derniereLigne.inventaire']);
+        return $this->requete->clone()->with(['centre', 'responsable.coordination', 'auteur', 'derniereAffectation', 'derniereLigne.inventaire']);
     }
 
     public function title(): string
@@ -25,7 +25,7 @@ class MaterielsExport extends ExportEck implements FromQuery
 
     public function headings(): array
     {
-        return ['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Quantité', 'État', 'Observations',
+        return ['Code', 'Centre ECK', 'Type', 'Désignation', 'Emplacement', 'Responsable', 'Coordination', 'Quantité', 'État', 'Observations',
             'Date d’acquisition', 'Affecté le', 'Dernier inventaire', 'Résultat au dernier inventaire', 'Enregistré par', 'Date d’enregistrement'];
     }
 
@@ -39,6 +39,7 @@ class MaterielsExport extends ExportEck implements FromQuery
             $m->designation,
             $m->emplacement,
             $m->responsable->name ?? '',
+            $m->responsable?->estAdmin() ? 'Administration' : ($m->responsable->coordination->nom ?? ''),
             $m->quantite,
             $m->etat->libelle(),
             $m->observations ?? '',

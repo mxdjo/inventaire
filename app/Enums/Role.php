@@ -11,7 +11,8 @@ enum Role: string
     {
         return match ($this) {
             self::Admin => 'Administrateur',
-            self::Responsable => 'Responsable de coordination',
+            // Tous les comptes de coordination (responsable, adjoint, membre) ont ce rôle.
+            self::Responsable => 'Utilisateur',
         };
     }
 }

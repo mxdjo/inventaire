@@ -1,4 +1,4 @@
--- Rôles PostgreSQL de l'Inventaire ECK (à exécuter UNE fois, en superutilisateur) :
+-- Rôles PostgreSQL de la Gestion du patrimoine ECK (à exécuter UNE fois, en superutilisateur) :
 --   sudo -u postgres psql -v owner_mdp=... -v app_mdp=... -f deploy/sql/01-roles.sql
 -- (:'variable' fait échapper la valeur par psql).
 --

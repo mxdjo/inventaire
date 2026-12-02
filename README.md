@@ -1,9 +1,9 @@
-# Inventaire du matériel ECK
+# Gestion du patrimoine ECK
 
-Application web de suivi du matériel (mobilier et immobilier) des centres ECK. Elle fournit :
+Application web de gestion du patrimoine (mobilier et immobilier) des centres ECK. Elle fournit :
 
 - un référentiel par centre ;
-- une responsabilité nominative pour chaque article ;
+- une responsabilité nominative pour chaque article, rattachée à une coordination ;
 - des transferts entre responsables ;
 - des inventaires périodiques, figés à la clôture ;
 - un journal d'audit en ajout seul ;
@@ -39,7 +39,7 @@ Comptes de démonstration créés par `db:seed` (mot de passe `demo12345`) :
 | Identifiant | Rôle |
 |---|---|
 | `admin`, `admin2` | Administrateurs (deux comptes, pour tester la séparation des tâches) |
-| `awa`, `koffi` | Responsables de coordination |
+| `awa`, `koffi` | Utilisateurs (coordinations Jeunesse et Logistique) |
 
 Sans données de démonstration, créez le premier administrateur avec `php artisan eck:creer-admin`. Il n'existe aucun compte par défaut.
 
