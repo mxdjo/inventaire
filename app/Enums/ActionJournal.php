@@ -21,6 +21,7 @@ enum ActionJournal: string
     // Matériel
     case Creation = 'Création';
     case Renommage = 'Renommage';
+    case Modification = 'Modification';
     case Etat = 'État';
     case Affectation = 'Affectation';
     case Suppression = 'Suppression';

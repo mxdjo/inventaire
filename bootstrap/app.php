@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CompteActif;
+use App\Http\Middleware\ExigeCentreDeTravail;
 use App\Http\Middleware\ForcerChangementMotDePasse;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -20,6 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ForcerChangementMotDePasse::class,
         ]);
         $middleware->redirectGuestsTo(fn () => route('login'));
+        $middleware->alias(['centre' => ExigeCentreDeTravail::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

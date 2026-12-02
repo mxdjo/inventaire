@@ -18,9 +18,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Carbon::setLocale('fr');
 
-        // En développement et en test, signale les chargements paresseux
-        // et les attributs inexistants plutôt que de les ignorer.
-        Model::shouldBeStrict(! $this->app->isProduction());
+        // En développement et en test, signale les attributs inexistants ou
+        // ignorés plutôt que de les laisser passer silencieusement.
+        Model::preventAccessingMissingAttributes(! $this->app->isProduction());
+        Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
 
         // Mots de passe : 10 caractères minimum, avec lettres et chiffres.
         Password::defaults(fn () => Password::min(10)->letters()->numbers());
