@@ -64,10 +64,10 @@ describe('justification par le responsable', function () {
         inventaires()->justifier($this->awa, $this->inv, $this->m, StatutConstat::Absent, '  ');
     })->throws(RegleMetierException::class, 'commentaire est obligatoire');
 
-    test('« endommagé » passe l’article en « pas bon » et déclenche une alerte', function () {
+    test('« endommagé » passe l’article en « abîmé » et déclenche une alerte', function () {
         inventaires()->justifier($this->awa, $this->inv, $this->m, StatutConstat::Endommage, 'Pied cassé');
 
-        expect($this->m->fresh()->etat)->toBe(Etat::PasBon);
+        expect($this->m->fresh()->etat)->toBe(Etat::Abime);
         expect(Journal::where('action', 'Justification')->sole()->alerte)->toBeTrue();
     });
 
@@ -117,17 +117,25 @@ describe('vérification par l’équipe', function () {
     });
 
     test('commentaire obligatoire en cas d’anomalie, état du matériel mis à jour', function () {
-        expect(fn () => inventaires()->verifier($this->controle, $this->inv, $this->m, StatutConstat::Present, Etat::PasBon, ''))
+        expect(fn () => inventaires()->verifier($this->controle, $this->inv, $this->m, StatutConstat::Present, Etat::Abime, ''))
             ->toThrow(RegleMetierException::class, 'commentaire');
 
-        inventaires()->verifier($this->controle, $this->inv, $this->m, StatutConstat::Present, Etat::PasBon, 'Assise fendue');
-        expect($this->m->fresh()->etat)->toBe(Etat::PasBon)
+        inventaires()->verifier($this->controle, $this->inv, $this->m, StatutConstat::Present, Etat::Abime, 'Assise fendue');
+        expect($this->m->fresh()->etat)->toBe(Etat::Abime)
             ->and(InventaireLigne::sole()->resultat())->toBe('Anomalie');
     });
 
     test('un responsable ne peut pas vérifier', function () {
         inventaires()->verifier($this->awa, $this->inv, $this->m, StatutConstat::Present, Etat::Bon, null);
     })->throws(AuthorizationException::class);
+
+    test('un article usé mais présent est conforme ; « à vérifier » est une anomalie', function () {
+        inventaires()->verifier($this->controle, $this->inv, $this->m, StatutConstat::Present, Etat::Use, null);
+        expect(InventaireLigne::sole()->resultat())->toBe('Conforme');
+
+        inventaires()->verifier($this->controle, $this->inv, $this->m, StatutConstat::Present, Etat::AVerifier, 'Ne démarre plus');
+        expect(InventaireLigne::sole()->fresh()->resultat())->toBe('Anomalie');
+    });
 
     test('écart quand la justification diffère de la vérification', function () {
         inventaires()->justifier($this->awa, $this->inv, $this->m, StatutConstat::Present, null);

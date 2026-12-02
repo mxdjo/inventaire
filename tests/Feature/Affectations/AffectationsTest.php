@@ -78,11 +78,12 @@ test('Mon matériel : uniquement le sien, avec changement d’état confirmé', 
         ->assertSee('Ventilateur d’Awa')
         ->assertDontSee('Table d’un autre')
         ->call('demanderConfirmation', 'etat'.$m->id)
-        ->assertSee('Confirmer : passer en « pas bon »')
-        ->call('changerEtat', $m->id, 'pas_bon', 'bon')
+        ->set("nouvelEtat.{$m->id}", 'abime')
+        ->assertSee('Confirmer : bon → abîmé')
+        ->call('changerEtat', $m->id, 'abime', 'bon')
         ->assertSet('info', 'État mis à jour.');
 
-    expect($m->fresh()->etat->value)->toBe('pas_bon');
+    expect($m->fresh()->etat->value)->toBe('abime');
 });
 
 test('Mon matériel : impossible d’agir sur l’article d’un autre en forgeant la requête', function () {
@@ -90,7 +91,7 @@ test('Mon matériel : impossible d’agir sur l’article d’un autre en forgea
 
     $this->actingAs(responsable());
     Livewire::test(MonMateriel::class)
-        ->call('changerEtat', $autre->id, 'pas_bon', 'bon')
+        ->call('changerEtat', $autre->id, 'abime', 'bon')
         ->assertSet('erreur', 'Action non autorisée.');
 
     expect($autre->fresh()->etat->value)->toBe('bon');

@@ -31,6 +31,9 @@ trait ActionsSurMateriel
 
     public string $commentaireRefus = '';
 
+    /** @var array<int, string> Nouvel état choisi avant confirmation, par article. */
+    public array $nouvelEtat = [];
+
     /** @var array<int, string> Justification d'inventaire saisie, par article. */
     public array $justifStatut = [];
 
@@ -40,6 +43,7 @@ trait ActionsSurMateriel
     /** Changement d'état : appelé uniquement depuis le bouton « Confirmer ». */
     public function changerEtat(Materiels $materiels, int $id, string $nouveau, string $attendu): void
     {
+        unset($this->nouvelEtat[$id]);
         $this->tenter(
             fn () => $materiels->changerEtat(Auth::user(), Materiel::findOrFail($id), Etat::from($nouveau), Etat::from($attendu)),
             'État mis à jour.',

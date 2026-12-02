@@ -222,7 +222,8 @@ class Materiels
             mb_strtolower($ancien->libelle()).' → '.mb_strtolower($nouveau->libelle()).($contexte ? " ({$contexte})" : ''),
             $materiel,
             $materiel->responsable,
-            alerte: $nouveau === Etat::Bon && ! $acteur->estAdmin(),
+            // Alerte : un utilisateur remet en service un article qui était « à traiter ».
+            alerte: ! $acteur->estAdmin() && ! $ancien->enService() && $nouveau->enService(),
             donnees: ['etat' => ['avant' => $ancien->value, 'apres' => $nouveau->value]],
             acteur: $acteur,
         );

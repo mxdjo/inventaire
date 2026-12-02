@@ -24,11 +24,11 @@ class DemoMaterielSeeder extends Seeder
         $articles = [
             ['PALM', 'mobilier', 'Chaise en plastique', 'Salle de réunion', 'awa', 40, 'bon'],
             ['PALM', 'mobilier', 'Table de conférence', 'Salle de réunion', 'awa', 2, 'bon'],
-            ['PALM', 'mobilier', 'Ventilateur', 'Réfectoire', 'koffi', 4, 'pas_bon'],
+            ['PALM', 'mobilier', 'Ventilateur', 'Réfectoire', 'koffi', 4, 'en_panne'],
             ['PALM', 'immobilier', 'Forage', 'Cour', 'koffi', 1, 'bon'],
-            ['PALM', 'mobilier', 'Vidéoprojecteur', 'Bureau administratif', null, 1, 'bon'],
+            ['PALM', 'mobilier', 'Vidéoprojecteur', 'Bureau administratif', null, 1, 'neuf'],
             ['COCO', 'mobilier', 'Climatiseur', 'Salle de classe', 'awa', 3, 'bon'],
-            ['COCO', 'immobilier', 'Château d’eau', 'Cour', null, 1, 'pas_bon'],
+            ['COCO', 'immobilier', 'Château d’eau', 'Cour', null, 1, 'use'],
         ];
         foreach ($articles as [$centre, $type, $designation, $emplacement, $resp, $quantite, $etat]) {
             $actions->creer($users['admin'], $centres[$centre], [

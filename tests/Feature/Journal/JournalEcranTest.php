@@ -12,11 +12,11 @@ beforeEach(function () {
     $this->admin = admin();
     $this->awa = responsable(['name' => 'Awa']);
     $this->koffi = responsable(['name' => 'Koffi']);
-    $this->mAwa = Materiel::factory()->pour($this->awa)->create(['designation' => 'Chaise', 'etat' => Etat::PasBon]);
+    $this->mAwa = Materiel::factory()->pour($this->awa)->create(['designation' => 'Chaise', 'etat' => Etat::Abime]);
     $this->mKoffi = Materiel::factory()->pour($this->koffi)->create(['designation' => 'Armoire']);
 
     // Awa repasse sa chaise en bon état (alerte) ; l'admin supprime l'armoire de Koffi (alerte).
-    app(Materiels::class)->changerEtat($this->awa, $this->mAwa, Etat::Bon, Etat::PasBon);
+    app(Materiels::class)->changerEtat($this->awa, $this->mAwa, Etat::Bon, Etat::Abime);
     app(Materiels::class)->supprimer($this->admin, $this->mKoffi);
 });
 
@@ -36,7 +36,7 @@ test('un responsable garde la trace des événements où il était responsable',
 
 test('un ancien responsable ne voit plus les nouveaux événements après réaffectation', function () {
     app(Affectations::class)->affecter($this->admin, $this->mAwa, $this->koffi);
-    app(Materiels::class)->changerEtat($this->admin, $this->mAwa, Etat::PasBon, Etat::Bon);
+    app(Materiels::class)->changerEtat($this->admin, $this->mAwa, Etat::Abime, Etat::Bon);
 
     $visibles = Journal::visiblePour($this->awa)->where('materiel_id', $this->mAwa->id)->pluck('action')->all();
     expect($visibles)->toContain('État')        // son propre changement

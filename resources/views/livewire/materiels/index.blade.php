@@ -80,8 +80,8 @@
                 <label for="f-etat" class="sr-only">État</label>
                 <select id="f-etat" wire:model.live="etat">
                     <option value="">Tous les états</option>
-                    <option value="bon">Bon état</option>
-                    <option value="pas_bon">Pas bon</option>
+                    <option value="a_traiter">À traiter (abîmé, en panne, hors service, à vérifier)</option>
+                    @foreach ($etats as $e) <option value="{{ $e->value }}">{{ $e->libelle() }}</option> @endforeach
                 </select>
             </div>
             @if ($estAdmin)

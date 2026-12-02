@@ -26,7 +26,7 @@
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-3">
         <x-tuile libelle="Mes articles" :valeur="$chiffres['articles']" icone="boite" :lien="route('mon-materiel')" />
-        <x-tuile libelle="Pas en bon état" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('mon-materiel')" />
+        <x-tuile libelle="État à traiter" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('mon-materiel')" />
         <x-tuile libelle="Transferts envoyés" :valeur="$chiffres['transfertsEnvoyes']" icone="echange" :lien="route('transferts.index')" />
     </div>
 

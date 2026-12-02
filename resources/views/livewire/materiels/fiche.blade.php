@@ -14,7 +14,7 @@
                     @if ($m->code) <span class="puce font-mono">{{ $m->code }}</span> @endif
                     <span class="puce">{{ $m->centre->nom }}</span>
                     <span class="puce">{{ $m->type->libelle() }}</span>
-                    <span class="{{ $m->etat === \App\Enums\Etat::Bon ? 'text-ok' : 'text-ko' }} font-semibold">{{ $m->etat === \App\Enums\Etat::Bon ? 'Bon état' : 'Pas bon' }}</span>
+                    <x-etat :etat="$m->etat" />
                 </div>
                 <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-3 text-sm">
                     <dt class="text-discret">Emplacement</dt><dd>{{ $m->emplacement }}</dd>

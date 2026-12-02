@@ -11,15 +11,15 @@
         </select>
         @if ($personne)
             <p class="discret mt-2">{{ $materielDe->count() }} article(s) sous la responsabilité de {{ $personne->name }}
-                @php($pasBons = $materielDe->where('etat', \App\Enums\Etat::PasBon)->count())
-                @if ($pasBons) · {{ $pasBons }} pas en bon état @endif
+                @php($pasBons = $materielDe->reject(fn ($m) => $m->etat->enService())->count())
+                @if ($pasBons) · {{ $pasBons }} à traiter @endif
             </p>
             @foreach ($materielDe as $m)
                 <div class="border-t border-bordure py-2" wire:key="d{{ $m->id }}">
                     <a class="font-semibold hover:underline" href="{{ route('materiels.show', $m) }}">{{ $m->designation }}</a> × {{ $m->quantite }}
                     @if ($m->code) <span class="puce font-mono">{{ $m->code }}</span> @endif
                     <span class="discret">{{ $m->centre->nom }} · {{ $m->emplacement }}</span>
-                    <span class="{{ $m->etat === \App\Enums\Etat::Bon ? 'text-ok' : 'text-ko' }}">{{ $m->etat->libelle() }}</span>
+                    <x-etat :etat="$m->etat" />
                 </div>
             @endforeach
         @endif

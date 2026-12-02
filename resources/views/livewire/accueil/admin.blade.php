@@ -9,7 +9,7 @@
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <x-tuile libelle="Articles" :valeur="$chiffres['articles']" icone="boite" :lien="route('materiels.index', ['centre' => '*'])" :detail="$chiffres['quantite'].' unités au total'" />
-        <x-tuile libelle="Pas en bon état" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('materiels.index', ['centre' => '*', 'etat' => 'pas_bon'])" />
+        <x-tuile libelle="État à traiter" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('materiels.index', ['centre' => '*', 'etat' => 'a_traiter'])" />
         <x-tuile libelle="Non affectés" :valeur="$chiffres['nonAffectes']" icone="lien" ton="warn" :lien="route('materiels.index', ['centre' => '*', 'sans_responsable' => 1])" />
         <x-tuile libelle="Transferts en attente" :valeur="$chiffres['transferts']" icone="echange" :lien="route('transferts.index', ['statut' => 'en_attente'])" />
     </div>
@@ -68,7 +68,7 @@
                 <div class="-mx-4 overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="text-left text-discret">
-                            <tr class="border-b border-bordure"><th class="px-4 py-2 font-medium">Centre</th><th class="px-2 py-2 text-right font-medium">Articles</th><th class="px-2 py-2 text-right font-medium">Pas bons</th><th class="px-4 py-2 text-right font-medium">Non affectés</th></tr>
+                            <tr class="border-b border-bordure"><th class="px-4 py-2 font-medium">Centre</th><th class="px-2 py-2 text-right font-medium">Articles</th><th class="px-2 py-2 text-right font-medium">À traiter</th><th class="px-4 py-2 text-right font-medium">Non affectés</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($centres as $c)

@@ -12,7 +12,7 @@
             <span class="puce">{{ $m->centre->nom }}</span>
             <span class="puce">{{ $m->type->libelle() }}</span>
             @if ($m->responsable) <span class="puce">👤 {{ $m->responsable->name }}</span> @endif
-            <span class="{{ $m->etat === \App\Enums\Etat::Bon ? 'text-ok' : 'text-ko' }}">{{ $m->etat === \App\Enums\Etat::Bon ? 'Bon état' : 'Pas bon' }}</span>
+            <x-etat :etat="$m->etat" />
         </div>
         <div class="discret">
             {{ $m->emplacement }}

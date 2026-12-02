@@ -11,7 +11,7 @@ use Livewire\Livewire;
 test('tableau de bord administrateur : chiffres clés et répartition par centre', function () {
     $palm = Centre::factory()->create(['nom' => 'Palmeraie']);
     Materiel::factory()->count(2)->create(['centre_id' => $palm->id]);
-    Materiel::factory()->pour(responsable())->create(['centre_id' => $palm->id, 'etat' => Etat::PasBon]);
+    Materiel::factory()->pour(responsable())->create(['centre_id' => $palm->id, 'etat' => Etat::Abime]);
 
     $this->actingAs(admin());
     $vue = Livewire::test(TableauDeBord::class)->assertSee('Palmeraie')->assertSee('Aucun inventaire n’est ouvert.');
@@ -30,7 +30,7 @@ test('tableau de bord administrateur : progression de l’inventaire en cours', 
 test('tableau de bord responsable : uniquement ses chiffres, et ce qu’il reste à justifier', function () {
     $awa = responsable();
     Materiel::factory()->pour($awa)->count(2)->create();
-    Materiel::factory()->pour(responsable())->count(5)->create(['etat' => Etat::PasBon]);
+    Materiel::factory()->pour(responsable())->count(5)->create(['etat' => Etat::Abime]);
     app(Inventaires::class)->ouvrir(admin(), ['nom' => 'Inventaire T2']);
 
     $this->actingAs($awa);
@@ -39,13 +39,13 @@ test('tableau de bord responsable : uniquement ses chiffres, et ce qu’il reste
 });
 
 test('liste : filtres par état et articles non affectés', function () {
-    Materiel::factory()->create(['designation' => 'Chaise cassée', 'etat' => Etat::PasBon]);
+    Materiel::factory()->create(['designation' => 'Chaise cassée', 'etat' => Etat::Abime]);
     Materiel::factory()->pour(responsable())->create(['designation' => 'Table affectée']);
     Materiel::factory()->create(['designation' => 'Banc libre']);
 
     $this->actingAs(admin());
     Livewire::test(Index::class)->set('centre', '*')
-        ->set('etat', 'pas_bon')->assertSee('Chaise cassée')->assertDontSee('Banc libre')
+        ->set('etat', 'a_traiter')->assertSee('Chaise cassée')->assertDontSee('Banc libre')
         ->call('effacerFiltres')->set('sansResponsable', true)->assertSee('Banc libre')->assertDontSee('Table affectée');
 });
 

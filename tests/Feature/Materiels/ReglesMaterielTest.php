@@ -101,40 +101,58 @@ describe('renommage limité à 1 heure', function () {
 });
 
 describe('changement d’état', function () {
-    test('le responsable de l’article peut le signaler « pas bon »', function () {
+    test('le responsable de l’article peut le signaler « abîmé »', function () {
         $resp = responsable();
         $m = Materiel::factory()->pour($resp)->create();
 
-        actions()->changerEtat($resp, $m, Etat::PasBon, Etat::Bon);
+        actions()->changerEtat($resp, $m, Etat::Abime, Etat::Bon);
 
-        expect($m->fresh()->etat)->toBe(Etat::PasBon);
+        expect($m->fresh()->etat)->toBe(Etat::Abime);
         expect(Journal::where('action', 'État')->sole()->alerte)->toBeFalse();
     });
 
     test('un passage en « bon » par un responsable déclenche une alerte', function () {
         $resp = responsable();
-        $m = Materiel::factory()->pour($resp)->create(['etat' => Etat::PasBon]);
+        $m = Materiel::factory()->pour($resp)->create(['etat' => Etat::Abime]);
 
-        actions()->changerEtat($resp, $m, Etat::Bon, Etat::PasBon);
+        actions()->changerEtat($resp, $m, Etat::Bon, Etat::Abime);
+
+        expect(Journal::where('action', 'État')->sole()->alerte)->toBeTrue();
+    });
+
+    test('passer d’un état en service à un autre (neuf → usé) n’est pas une alerte', function () {
+        $resp = responsable();
+        $m = Materiel::factory()->pour($resp)->create(['etat' => Etat::Neuf]);
+
+        actions()->changerEtat($resp, $m, Etat::Use, Etat::Neuf);
+
+        expect(Journal::where('action', 'État')->sole()->alerte)->toBeFalse();
+    });
+
+    test('remettre en service un article en panne : alerte si c’est un utilisateur', function () {
+        $resp = responsable();
+        $m = Materiel::factory()->pour($resp)->create(['etat' => Etat::EnPanne]);
+
+        actions()->changerEtat($resp, $m, Etat::Use, Etat::EnPanne);
 
         expect(Journal::where('action', 'État')->sole()->alerte)->toBeTrue();
     });
 
     test('un passage en « bon » par un administrateur n’est pas une alerte', function () {
-        $m = Materiel::factory()->create(['etat' => Etat::PasBon]);
-        actions()->changerEtat(admin(), $m, Etat::Bon, Etat::PasBon);
+        $m = Materiel::factory()->create(['etat' => Etat::Abime]);
+        actions()->changerEtat(admin(), $m, Etat::Bon, Etat::Abime);
 
         expect(Journal::where('action', 'État')->sole()->alerte)->toBeFalse();
     });
 
     test('un responsable ne peut pas changer l’état du matériel d’un autre', function () {
         $m = Materiel::factory()->pour(responsable())->create();
-        actions()->changerEtat(responsable(), $m, Etat::PasBon, Etat::Bon);
+        actions()->changerEtat(responsable(), $m, Etat::Abime, Etat::Bon);
     })->throws(AuthorizationException::class);
 
     test('refus si l’état a changé entre-temps (confirmation périmée)', function () {
-        $m = Materiel::factory()->create(['etat' => Etat::PasBon]);
-        actions()->changerEtat(admin(), $m, Etat::PasBon, Etat::Bon);
+        $m = Materiel::factory()->create(['etat' => Etat::Abime]);
+        actions()->changerEtat(admin(), $m, Etat::Abime, Etat::Bon);
     })->throws(RegleMetierException::class);
 });
 

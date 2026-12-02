@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Materiels;
 
+use App\Enums\Etat;
 use App\Enums\TypeMateriel;
 use App\Models\Centre;
 use App\Models\Materiel;
@@ -93,7 +94,8 @@ class Index extends Component
             ->visiblePour(Auth::user())
             ->when($centre !== '*', fn (Builder $q) => $q->where('centre_id', (int) $centre))
             ->when($type !== '', fn (Builder $q) => $q->where('type', $type))
-            ->when(in_array($etat, ['bon', 'pas_bon'], true), fn (Builder $q) => $q->where('etat', $etat))
+            ->when($etat === 'a_traiter', fn (Builder $q) => $q->whereIn('etat', Etat::valeursATraiter()))
+            ->when(Etat::tryFrom($etat) !== null, fn (Builder $q) => $q->where('etat', $etat))
             ->when(! empty($filtres['sans_responsable']), fn (Builder $q) => $q->whereNull('responsable_id'))
             ->when(($filtres['responsable'] ?? '') !== '', fn (Builder $q) => $q->where('responsable_id', (int) $filtres['responsable']))
             ->recherche((string) ($filtres['q'] ?? ''))
@@ -125,6 +127,7 @@ class Index extends Component
             'filtres' => $filtres,
             'centres' => Centre::orderBy('nom')->get(),
             'types' => TypeMateriel::cases(),
+            'etats' => Etat::choix(),
             'filtresActifs' => $this->type !== '' || $this->q !== '' || $this->etat !== '' || $this->sansResponsable || $this->responsable !== '',
             // Personnes ayant (ou ayant pu avoir) du matériel : choix du filtre et de l'export par responsable.
             'responsables' => Auth::user()->estAdmin()

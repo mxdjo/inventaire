@@ -35,7 +35,7 @@ class RapportInventaire
                     'emplacement' => $l->fige_emplacement,
                     'responsable' => $l->fige_responsable_nom,
                     'quantite' => $l->fige_quantite,
-                    'etat' => $l->fige_etat ? Etat::from($l->fige_etat)->libelle() : '',
+                    'etat' => Etat::tryFrom((string) $l->fige_etat)?->libelle() ?? '',
                     'ligne' => $l,
                 ]);
         }

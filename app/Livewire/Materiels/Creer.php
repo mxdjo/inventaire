@@ -120,7 +120,7 @@ class Creer extends Component
     {
         return view('livewire.materiels.creer', [
             'types' => TypeMateriel::cases(),
-            'etats' => Etat::cases(),
+            'etats' => Etat::choix(),
             'utilisateurs' => User::where('actif', true)->orderBy('name')->get(),
             'dernier' => $this->dernierId ? Materiel::find($this->dernierId) : null,
         ]);

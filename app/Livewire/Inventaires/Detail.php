@@ -111,7 +111,7 @@ class Detail extends Component
             'stats' => $stats,
             'interdits' => $interdits,
             'constats' => StatutConstat::cases(),
-            'etats' => Etat::cases(),
+            'etats' => Etat::choix(),
             'materielsActuels' => $actuels,
         ])->title($this->inventaire->nom);
     }

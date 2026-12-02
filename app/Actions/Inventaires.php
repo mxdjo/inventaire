@@ -77,7 +77,7 @@ class Inventaires
 
     /**
      * Justification par le responsable de l'article. Commentaire obligatoire
-     * si l'article n'est pas « présent » ; « endommagé » le passe en « pas bon ».
+     * si l'article n'est pas « présent » ; « endommagé » le passe en « abîmé ».
      */
     public function justifier(User $acteur, Inventaire $inventaire, Materiel $materiel, StatutConstat $statut, ?string $commentaire): void
     {
@@ -103,8 +103,8 @@ class Inventaires
                 ],
             );
 
-            if ($statut === StatutConstat::Endommage) {
-                $this->materiels->appliquerEtat($acteur, $materiel, Etat::PasBon, 'justification « endommagé »');
+            if ($statut === StatutConstat::Endommage && $materiel->etat->enService()) {
+                $this->materiels->appliquerEtat($acteur, $materiel, Etat::Abime, 'justification « endommagé »');
             }
 
             $this->journal->enregistrer(
@@ -128,8 +128,8 @@ class Inventaires
         Gate::forUser($acteur)->authorize('verifier', $materiel);
         $commentaire = trim((string) $commentaire) ?: null;
 
-        if (($statut !== StatutConstat::Present || $etat !== Etat::Bon) && $commentaire === null) {
-            throw new RegleMetierException('Précisez un commentaire : il est obligatoire en cas d’anomalie (absent, endommagé ou pas bon).');
+        if (($statut !== StatutConstat::Present || ! $etat->enService()) && $commentaire === null) {
+            throw new RegleMetierException('Précisez un commentaire : il est obligatoire en cas d’anomalie (absent, endommagé, ou état à traiter).');
         }
 
         DB::transaction(function () use ($acteur, $inventaire, $materiel, $statut, $etat, $commentaire) {

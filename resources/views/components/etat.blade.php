@@ -1,7 +1,12 @@
 @props(['etat'])
-{{-- Badge d'état d'un article. --}}
-@if ($etat === \App\Enums\Etat::Bon)
-    <span {{ $attributes->merge(['class' => 'badge-ok']) }}><x-icone nom="ok" classe="size-3.5" /> Bon état</span>
-@else
-    <span {{ $attributes->merge(['class' => 'badge-ko']) }}><x-icone nom="alerte" classe="size-3.5" /> Pas bon</span>
-@endif
+{{-- Badge d'état : vert si en service, orange si à vérifier, rouge si à traiter. --}}
+@php
+    $classe = match (true) {
+        $etat->enService() => 'badge-ok',
+        $etat === \App\Enums\Etat::AVerifier => 'badge-warn',
+        default => 'badge-ko',
+    };
+@endphp
+<span {{ $attributes->merge(['class' => $classe]) }}>
+    <x-icone :nom="$etat->enService() ? 'ok' : 'alerte'" classe="size-3.5" /> {{ $etat->libelle() }}
+</span>

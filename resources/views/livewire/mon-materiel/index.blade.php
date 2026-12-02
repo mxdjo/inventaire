@@ -1,5 +1,5 @@
 @php
-    $pasBons = $materiels->where('etat', \App\Enums\Etat::PasBon)->count();
+    $pasBons = $materiels->reject(fn ($m) => $m->etat->enService())->count();
     $dansInventaire = $inventaireEnCours ? $materiels->filter(fn ($m) => $inventaireEnCours->couvre($m)) : collect();
     $aJustifier = $dansInventaire->reject(fn ($m) => $lignesEnCours[$m->id]?->justifie_at ?? false)->count();
 @endphp
@@ -13,7 +13,7 @@
 
     <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <x-tuile libelle="Articles" :valeur="$materiels->count()" icone="boite" />
-        <x-tuile libelle="Pas en bon état" :valeur="$pasBons" icone="alerte" ton="ko" />
+        <x-tuile libelle="État à traiter" :valeur="$pasBons" icone="alerte" ton="ko" />
         @if ($inventaireEnCours)
             <x-tuile libelle="À justifier" :valeur="$aJustifier" icone="presse" :ton="$aJustifier ? 'warn' : 'ok'" :detail="$inventaireEnCours->nom" />
         @endif

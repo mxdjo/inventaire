@@ -86,7 +86,7 @@ class InventaireLigne extends Model
             return 'Non vérifié';
         }
 
-        return $this->verification_statut !== StatutConstat::Present || $this->verification_etat !== Etat::Bon
+        return $this->verification_statut !== StatutConstat::Present || ! $this->verification_etat?->enService()
             ? 'Anomalie'
             : 'Conforme';
     }

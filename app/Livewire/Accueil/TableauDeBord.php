@@ -35,7 +35,7 @@ class TableauDeBord extends Component
         $parCentre = Materiel::query()
             ->select('centre_id',
                 DB::raw('count(*) as articles'),
-                DB::raw("count(*) filter (where etat = 'pas_bon') as pas_bons"),
+                DB::raw("count(*) filter (where etat in ('".implode("','", Etat::valeursATraiter())."')) as pas_bons"),
                 DB::raw('count(*) filter (where responsable_id is null) as non_affectes'))
             ->groupBy('centre_id')->get()->keyBy('centre_id');
 
@@ -43,7 +43,7 @@ class TableauDeBord extends Component
             'chiffres' => [
                 'articles' => Materiel::count(),
                 'quantite' => (int) Materiel::sum('quantite'),
-                'pasBons' => Materiel::where('etat', Etat::PasBon->value)->count(),
+                'pasBons' => Materiel::whereIn('etat', Etat::valeursATraiter())->count(),
                 'nonAffectes' => Materiel::whereNull('responsable_id')->count(),
                 'sansCode' => Materiel::whereNull('code')->count(),
                 'transferts' => Transfert::enAttente()->count(),
@@ -76,7 +76,7 @@ class TableauDeBord extends Component
         return [
             'chiffres' => [
                 'articles' => (clone $mesArticles)->count(),
-                'pasBons' => (clone $mesArticles)->where('etat', Etat::PasBon->value)->count(),
+                'pasBons' => (clone $mesArticles)->whereIn('etat', Etat::valeursATraiter())->count(),
                 'transfertsRecus' => Transfert::enAttente()->where('destinataire_id', $moi->id)->count(),
                 'transfertsEnvoyes' => Transfert::enAttente()->where('expediteur_id', $moi->id)->count(),
             ],
