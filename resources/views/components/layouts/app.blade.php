@@ -55,9 +55,10 @@
             {{-- Menu repliable (téléphone) --}}
             @if ($liens)
                 <details class="group relative md:hidden">
-                    <summary class="btn-discret list-none cursor-pointer [&::-webkit-details-marker]:hidden" aria-label="Menu">
+                    <summary class="flex cursor-pointer list-none flex-col items-center rounded-lg px-1.5 py-1 text-discret hover:bg-doux [&::-webkit-details-marker]:hidden" aria-label="Menu">
                         <x-icone nom="menu" class="group-open:hidden" />
                         <x-icone nom="croix" class="hidden group-open:block" />
+                        <span class="text-[10px] font-medium leading-tight">Menu</span>
                     </summary>
                     <nav class="absolute left-0 top-full mt-2 w-64 rounded-xl border border-bordure bg-carte p-2 shadow-lg" aria-label="Navigation principale">
                         @foreach ($liens as $route => [$libelle, $icone, $motifs])
@@ -80,17 +81,19 @@
 
             <div class="ml-auto flex min-w-0 items-center gap-1.5">
                 @if ($moi->estAdmin() && ! $moi->doit_changer_mot_de_passe)
-                    <a class="btn min-w-0 px-2.5 sm:max-w-64 sm:px-3.5" href="{{ route('centre.choix', ['retour' => '/'.ltrim(request()->path(), '/')]) }}" title="Centre de travail : {{ $centre?->nom ?? 'aucun' }} (changer)" aria-label="Centre de travail : {{ $centre?->nom ?? 'aucun' }}. Changer">
-                        <x-icone nom="lieu" classe="size-4 flex-none text-primaire" />
-                        <span class="hidden truncate sm:inline">{{ $centre?->nom ?? 'Choisir un centre' }}</span>
+                    <a class="flex min-w-0 flex-col items-center rounded-lg px-1.5 py-1 text-primaire hover:bg-doux sm:btn sm:max-w-64 sm:flex-row sm:px-3.5" href="{{ route('centre.choix', ['retour' => '/'.ltrim(request()->path(), '/')]) }}" title="Centre de travail : {{ $centre?->nom ?? 'aucun' }} (changer)" aria-label="Centre de travail : {{ $centre?->nom ?? 'aucun' }}. Changer">
+                        <x-icone nom="lieu" classe="size-5 flex-none sm:size-4" />
+                        <span class="text-[10px] font-medium leading-tight sm:hidden">{{ $centre?->code_court ?? 'Centre' }}</span>
+                        <span class="hidden truncate text-texte sm:inline">{{ $centre?->nom ?? 'Choisir un centre' }}</span>
                     </a>
                 @endif
 
                 {{-- Menu du compte --}}
                 <details class="relative">
-                    <summary class="btn-discret list-none cursor-pointer [&::-webkit-details-marker]:hidden" aria-label="Mon compte">
-                        <span class="flex size-8 items-center justify-center rounded-full bg-or-doux text-sm font-semibold text-or-texte">{{ mb_strtoupper(mb_substr($moi->name, 0, 1)) }}</span>
-                        <span class="hidden max-w-36 truncate lg:inline">{{ $moi->name }}</span>
+                    <summary class="flex cursor-pointer list-none flex-col items-center gap-0.5 rounded-lg px-1.5 py-1 text-discret hover:bg-doux sm:flex-row sm:gap-2 [&::-webkit-details-marker]:hidden" aria-label="Mon compte">
+                        <span class="flex size-7 items-center justify-center rounded-full bg-or-doux text-sm font-semibold text-or-texte sm:size-8">{{ mb_strtoupper(mb_substr($moi->name, 0, 1)) }}</span>
+                        <span class="text-[10px] font-medium leading-tight sm:hidden">Compte</span>
+                        <span class="hidden max-w-36 truncate text-sm font-medium lg:inline">{{ $moi->name }}</span>
                     </summary>
                     <div class="absolute right-0 top-full mt-2 w-64 rounded-xl border border-bordure bg-carte p-2 shadow-lg">
                         <div class="px-3 py-2">

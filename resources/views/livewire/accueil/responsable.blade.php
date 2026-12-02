@@ -1,6 +1,6 @@
 <div class="flex flex-col gap-5">
     <div>
-        <h1 class="titre-page">Bonjour {{ auth()->user()->name }}</h1>
+        <h1 class="titre-page">Bonjour, {{ auth()->user()->name }}</h1>
         <p class="discret">Le matériel placé sous votre responsabilité.</p>
     </div>
 
@@ -25,9 +25,9 @@
     @endif
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-3">
-        <x-tuile libelle="Mes articles" :valeur="$chiffres['articles']" icone="boite" :lien="route('mon-materiel')" />
-        <x-tuile libelle="État à traiter" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('mon-materiel')" />
-        <x-tuile libelle="Transferts envoyés" :valeur="$chiffres['transfertsEnvoyes']" icone="echange" :lien="route('transferts.index')" />
+        <x-tuile libelle="Mes articles" detail="Sous ma responsabilité" :valeur="$chiffres['articles']" icone="boite" :lien="route('mon-materiel')" />
+        <x-tuile libelle="À réparer ou vérifier" detail="Abîmés, en panne, hors service…" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('mon-materiel')" />
+        <x-tuile libelle="Mes transferts envoyés" detail="En attente d’une réponse" :valeur="$chiffres['transfertsEnvoyes']" icone="echange" :lien="route('transferts.index')" />
     </div>
 
     <section class="carte mb-0">

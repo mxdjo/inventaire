@@ -11,10 +11,10 @@
     </div>
 
     <div class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <x-tuile libelle="Lignes de matériel" :valeur="$stats['lignes']" icone="boite" />
-        <x-tuile libelle="Unités" :valeur="$stats['unites']" icone="boite" />
-        <x-tuile libelle="État à traiter" :valeur="$stats['aTraiter']" icone="alerte" ton="ko" />
-        <x-tuile libelle="Sans code" :valeur="$stats['sansCode']" icone="code" ton="warn" />
+        <x-tuile libelle="Lignes de matériel" detail="Un code par ligne" :valeur="$stats['lignes']" icone="boite" />
+        <x-tuile libelle="Unités" detail="Articles au total" :valeur="$stats['unites']" icone="boite" />
+        <x-tuile libelle="À réparer ou vérifier" detail="Abîmés, en panne, hors service…" :valeur="$stats['aTraiter']" icone="alerte" ton="ko" />
+        <x-tuile libelle="Sans code" detail="Catégorie, type ou salle manquant" :valeur="$stats['sansCode']" icone="code" ton="warn" />
     </div>
 
     <div class="relative mb-3">

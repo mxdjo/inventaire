@@ -1,17 +1,17 @@
 <div class="flex flex-col gap-5">
     <div class="flex flex-wrap items-end justify-between gap-2">
         <div>
-            <h1 class="titre-page">Bonjour {{ auth()->user()->name }}</h1>
+            <h1 class="titre-page">Bonjour, {{ auth()->user()->name }}</h1>
             <p class="discret">Vue d’ensemble du patrimoine, tous centres confondus.</p>
         </div>
         <a class="btn" href="{{ route('materiels.export', ['centre' => '*']) }}"><x-icone nom="telecharger" classe="size-4" /> Exporter tout le matériel</a>
     </div>
 
     <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <x-tuile libelle="Articles" :valeur="$chiffres['articles']" icone="boite" :lien="route('materiels.index', ['centre' => '*'])" :detail="$chiffres['quantite'].' unités au total'" />
-        <x-tuile libelle="État à traiter" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('materiels.index', ['centre' => '*', 'etat' => 'a_traiter'])" />
-        <x-tuile libelle="Non affectés" :valeur="$chiffres['nonAffectes']" icone="lien" ton="warn" :lien="route('materiels.index', ['centre' => '*', 'sans_responsable' => 1])" />
-        <x-tuile libelle="Transferts en attente" :valeur="$chiffres['transferts']" icone="echange" :lien="route('transferts.index', ['statut' => 'en_attente'])" />
+        <x-tuile libelle="Articles enregistrés" :valeur="$chiffres['articles']" icone="boite" :lien="route('materiels.index', ['centre' => '*'])" :detail="$chiffres['quantite'].' unité(s) au total, tous centres'" />
+        <x-tuile libelle="À réparer ou vérifier" detail="Abîmés, en panne, hors service ou à vérifier" :valeur="$chiffres['pasBons']" icone="alerte" ton="ko" :lien="route('materiels.index', ['centre' => '*', 'etat' => 'a_traiter'])" />
+        <x-tuile libelle="Sans responsable" detail="Articles à confier à une personne" :valeur="$chiffres['nonAffectes']" icone="utilisateur" ton="warn" :lien="route('materiels.index', ['centre' => '*', 'sans_responsable' => 1])" />
+        <x-tuile libelle="Transferts en attente" detail="Le destinataire n’a pas encore répondu" :valeur="$chiffres['transferts']" icone="echange" :lien="route('transferts.index', ['statut' => 'en_attente'])" />
     </div>
 
     <div class="grid gap-5 lg:grid-cols-3">
@@ -54,7 +54,7 @@
                 <li><a class="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-doux" href="{{ route('nomenclature') }}">
                     <span class="flex items-center gap-2"><x-icone nom="code" classe="size-4 text-primaire" /> Articles sans code</span><b class="tabular-nums">{{ $chiffres['sansCode'] }}</b></a></li>
                 <li><a class="flex items-center justify-between rounded-lg px-2 py-1.5 hover:bg-doux" href="{{ route('materiels.index', ['centre' => '*', 'sans_responsable' => 1]) }}">
-                    <span class="flex items-center gap-2"><x-icone nom="lien" classe="size-4 text-warn" /> Articles à affecter</span><b class="tabular-nums">{{ $chiffres['nonAffectes'] }}</b></a></li>
+                    <span class="flex items-center gap-2"><x-icone nom="utilisateur" classe="size-4 text-warn" /> Articles sans responsable</span><b class="tabular-nums">{{ $chiffres['nonAffectes'] }}</b></a></li>
             </ul>
         </section>
     </div>
@@ -68,7 +68,7 @@
                 <div class="-mx-4 overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead class="text-left text-discret">
-                            <tr class="border-b border-bordure"><th class="px-4 py-2 font-medium">Centre</th><th class="px-2 py-2 text-right font-medium">Articles</th><th class="px-2 py-2 text-right font-medium">À traiter</th><th class="px-4 py-2 text-right font-medium">Non affectés</th></tr>
+                            <tr class="border-b border-bordure"><th class="px-4 py-2 font-medium">Centre</th><th class="px-2 py-2 text-right font-medium">Articles</th><th class="px-2 py-2 text-right font-medium">À traiter</th><th class="px-4 py-2 text-right font-medium">Sans responsable</th></tr>
                         </thead>
                         <tbody>
                             @foreach ($centres as $c)

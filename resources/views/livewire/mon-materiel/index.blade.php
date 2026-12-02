@@ -12,10 +12,10 @@
     @include('partials.messages')
 
     <div class="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <x-tuile libelle="Articles" :valeur="$materiels->count()" icone="boite" />
-        <x-tuile libelle="État à traiter" :valeur="$pasBons" icone="alerte" ton="ko" />
+        <x-tuile libelle="Mes articles" detail="Sous ma responsabilité" :valeur="$materiels->count()" icone="boite" />
+        <x-tuile libelle="À réparer ou vérifier" detail="Abîmés, en panne, hors service…" :valeur="$pasBons" icone="alerte" ton="ko" />
         @if ($inventaireEnCours)
-            <x-tuile libelle="À justifier" :valeur="$aJustifier" icone="presse" :ton="$aJustifier ? 'warn' : 'ok'" :detail="$inventaireEnCours->nom" />
+            <x-tuile libelle="À justifier" :valeur="$aJustifier" icone="presse" :ton="$aJustifier ? 'warn' : 'ok'" :detail="'Pour '.$inventaireEnCours->nom" />
         @endif
     </div>
 
