@@ -1,0 +1,11 @@
+[Unit]
+Description=Inventaire ECK : planificateur Laravel (sauvegardes, contrôles)
+After=network.target postgresql.service
+
+[Service]
+Type=oneshot
+User=nginx
+Group=nginx
+WorkingDirectory=/var/www/eck
+UMask=0002
+ExecStart=/usr/bin/php /var/www/eck/artisan schedule:run --no-interaction

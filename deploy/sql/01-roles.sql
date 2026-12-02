@@ -1,12 +1,13 @@
 -- Rôles PostgreSQL de l'Inventaire ECK (à exécuter UNE fois, en superutilisateur) :
---   sudo -u postgres psql -v owner_mdp="'...'" -v app_mdp="'...'" -f deploy/sql/01-roles.sql
+--   sudo -u postgres psql -v owner_mdp=... -v app_mdp=... -f deploy/sql/01-roles.sql
+-- (:'variable' fait échapper la valeur par psql).
 --
 --  eck_owner : propriétaire du schéma. Sert uniquement aux migrations et restaurations.
 --  eck_app   : rôle de l'application. Lit et écrit les données, mais ne peut
 --              qu'AJOUTER au journal et à l'historique des affectations.
 
-CREATE ROLE eck_owner LOGIN PASSWORD :owner_mdp CREATEDB;
-CREATE ROLE eck_app LOGIN PASSWORD :app_mdp;
+CREATE ROLE eck_owner LOGIN PASSWORD :'owner_mdp' CREATEDB;
+CREATE ROLE eck_app LOGIN PASSWORD :'app_mdp';
 
 CREATE DATABASE eck OWNER eck_owner ENCODING 'UTF8' TEMPLATE template0;
 

@@ -1,14 +1,19 @@
 # Inventaire du matériel ECK
 
-Application web de suivi du matériel (mobilier et immobilier) des centres ECK :
-référentiel par centre, responsabilité nominative, inventaires périodiques figés
-à la clôture, journal d'audit en ajout seul et exports Excel.
+Application web de suivi du matériel (mobilier et immobilier) des centres ECK. Elle fournit :
+
+- un référentiel par centre ;
+- une responsabilité nominative pour chaque article ;
+- des transferts entre responsables ;
+- des inventaires périodiques, figés à la clôture ;
+- un journal d'audit en ajout seul ;
+- des exports Excel.
 
 Cahier des charges : [PATRIMOINE.md](PATRIMOINE.md). Maquette de référence : [maquette/inventaire-eck.html](maquette/inventaire-eck.html).
 
 ## Stack
 
-Laravel 13 · PHP 8.3 · PostgreSQL 16 · Livewire 4 · Fortify · Tailwind 4 · Pest 4.
+Laravel 13 · PHP 8.3 · PostgreSQL 16 · Livewire 4 · Fortify · Tailwind 4 · Laravel Excel 4 · Intervention Image · spatie/laravel-backup · Pest 4.
 
 ## Installation (développement, WSL Ubuntu 24.04)
 
@@ -25,11 +30,20 @@ npm install && npm run build
 cp .env.example .env            # puis renseigner DB_PASSWORD
 php artisan key:generate
 php artisan migrate
-php artisan eck:creer-admin     # crée le premier administrateur (aucun compte par défaut)
+php artisan db:seed             # données de démonstration (facultatif, jamais en production)
 php artisan serve               # http://localhost:9000 (SERVER_PORT dans .env)
 ```
 
-## Commandes utiles
+Comptes de démonstration créés par `db:seed` (mot de passe `demo12345`) :
+
+| Identifiant | Rôle |
+|---|---|
+| `admin`, `admin2` | Administrateurs (deux comptes, pour tester la séparation des tâches) |
+| `awa`, `koffi` | Responsables de coordination |
+
+Sans données de démonstration, créez le premier administrateur avec `php artisan eck:creer-admin`. Il n'existe aucun compte par défaut.
+
+## Commandes
 
 | Commande | Rôle |
 |---|---|
@@ -38,14 +52,41 @@ php artisan serve               # http://localhost:9000 (SERVER_PORT dans .env)
 | `./vendor/bin/phpstan analyse` | Analyse statique (Larastan) |
 | `npm run dev` | Assets en mode développement |
 | `php artisan eck:creer-admin` | Créer un administrateur |
+| `php artisan backup:run` | Sauvegarde immédiate (base + photos) |
+| `php artisan eck:restaurer <archive.zip> --base=<nom>` | Restaurer une sauvegarde dans une autre base |
+| `php artisan eck:tester-sauvegarde` | Sauvegarde, restauration de contrôle et comparaison |
 
-## Points de sécurité déjà en place
+## Organisation du code
 
-- Connexion par identifiant, mots de passe Argon2id, changement obligatoire à la première connexion.
-- 5 tentatives de connexion par minute (identifiant + IP), 20 par IP.
-- Session en base, chiffrée, expiration après 120 min d'inactivité.
-- Journal d'audit en ajout seul : triggers PostgreSQL (UPDATE, DELETE, TRUNCATE refusés, horodatage imposé par le serveur).
+| Dossier | Contenu |
+|---|---|
+| `app/Actions/` | Règles métier : `Materiels`, `Affectations`, `Transferts`, `Inventaires`, `Codes`, `Comptes`, `Centres`. Chaque opération vérifie les droits (Policy), applique les règles dans une transaction et écrit au journal. |
+| `app/Policies/` | Droits par rôle : administrateur, responsable de coordination. |
+| `app/Livewire/` | Écrans. Ils ne font qu'appeler les actions. |
+| `app/Exports/` | Exports Excel : matériel, journal, transferts, rapport d'inventaire. |
+| `app/Services/` | Journal, photos, rapport d'inventaire, générateur de codes. |
+| `database/migrations/` | Schéma, y compris les triggers PostgreSQL de protection. |
+
+## Règles garanties par la base de données
+
+En plus de l'application, PostgreSQL refuse :
+
+- toute modification ou suppression dans `journal` et `affectations` (ajout seul), et toute date de journal fournie par l'application ;
+- toute modification d'un inventaire clos ou de ses lignes (gel irréversible) ;
+- deux inventaires ouverts en même temps ;
+- deux transferts en attente pour le même article ;
+- deux articles avec le même code.
+
+## Codes des articles
+
+Le format est **provisoire**, en attendant la nomenclature définitive. Il se règle dans [config/codes.php](config/codes.php) :
+
+- motif, par exemple `{CENTRE}-{TYPE}-{SEQ}`, qui donne `PALM-MOB-0001` ;
+- longueur du numéro ;
+- portée du compteur.
+
+La génération en masse se fait depuis **Matériel → Codes des articles**. L'attribution automatique à l'enregistrement s'active avec `CODES_AUTO=true`.
 
 ## Déploiement
 
-Cible : serveur AlmaLinux 10 (Nginx, PHP-FPM, PostgreSQL). Procédure détaillée à l'étape 10, dans `deploy/`.
+Serveur AlmaLinux 10 (Nginx, PHP-FPM, PostgreSQL) : voir [deploy/GUIDE-DEPLOIEMENT.md](deploy/GUIDE-DEPLOIEMENT.md).
