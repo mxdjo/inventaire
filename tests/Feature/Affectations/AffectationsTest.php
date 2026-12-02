@@ -25,7 +25,7 @@ test('affectation : responsable mis à jour, historique et journal', function ()
     $a = Affectation::where('materiel_id', $m->id)->sole();
     expect($a->de_user_id)->toBe($awa->id)->and($a->a_user_id)->toBe($koffi->id)->and($a->effectue_par)->toBe($admin->id);
     $j = Journal::where('action', 'Affectation')->sole();
-    expect($j->detail)->toBe('Awa → Koffi')->and($j->responsable_id)->toBe($koffi->id);
+    expect($j->detail)->toBe('Awa → Koffi')->and($j->responsable_id)->toBe($awa->id);
 });
 
 test('retirer une affectation', function () {

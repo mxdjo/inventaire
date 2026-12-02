@@ -50,7 +50,9 @@ class Affectations
                 ActionJournal::Affectation,
                 ($ancien->name ?? 'non affecté').' → '.($nouveau->name ?? 'non affecté'),
                 $materiel,
-                $nouveau ?? $ancien,
+                // Responsable concerné au moment de l'événement : l'ancien (le nouveau
+                // voit l'entrée de toute façon, l'article étant désormais le sien).
+                $ancien ?? $nouveau,
                 acteur: $acteur,
             );
         });

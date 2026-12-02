@@ -3,10 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\ActionJournal;
+use App\Exports\JournalExport;
 use App\Exports\MaterielsExport;
+use App\Livewire\Journal\Index as ListeJournal;
 use App\Livewire\Materiels\Index as ListeMateriels;
 use App\Models\Centre;
 use App\Models\Materiel;
+use App\Models\User;
 use App\Services\Journal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -43,6 +46,29 @@ class ExportController extends Controller
         }
 
         return $this->telecharger(new MaterielsExport(ListeMateriels::requete($filtres)), 'materiel', $perimetre);
+    }
+
+    public function journal(Request $request): BinaryFileResponse
+    {
+        $user = $request->user();
+        $filtres = [
+            'responsable' => $user->estAdmin() ? (string) $request->query('responsable', '') : '',
+            'alertes' => $request->boolean('alertes'),
+            'q' => (string) $request->query('q', ''),
+        ];
+
+        if (! $user->estAdmin()) {
+            $perimetre = $user->name;
+        } elseif ($filtres['responsable'] !== '') {
+            $perimetre = User::withTrashed()->findOrFail((int) $filtres['responsable'])->name;
+        } else {
+            $perimetre = 'tous';
+        }
+        if ($filtres['alertes']) {
+            $perimetre .= '-alertes';
+        }
+
+        return $this->telecharger(new JournalExport(ListeJournal::requete($user, $filtres)), 'journal', $perimetre);
     }
 
     /** Nom de fichier : {objet}-{périmètre}-{date}.xlsx, journalisé avant l'envoi. */
