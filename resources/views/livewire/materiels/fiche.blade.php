@@ -23,9 +23,6 @@
                     <dt class="text-discret">Enregistré</dt><dd>par {{ $m->auteur->name }} le {{ $m->created_at->timezone(config('app.timezone'))->format('d/m/Y à H:i') }}</dd>
                     @if ($m->observations)<dt class="text-discret">Observations</dt><dd>{{ $m->observations }}</dd>@endif
                 </dl>
-                @if (Route::has('materiels.qr'))
-                    <img src="{{ route('materiels.qr', $m) }}" alt="QR code de l’article" class="mt-3 size-28 rounded bg-white p-1">
-                @endif
             </div>
         </div>
 

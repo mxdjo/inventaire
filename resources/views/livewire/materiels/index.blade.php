@@ -31,7 +31,7 @@
             <span class="discret flex-1">{{ $materiels->total() }} article(s)</span>
             <a class="btn-primaire" href="{{ route('materiels.export', $filtres) }}">⬇ Exporter en Excel</a>
             @if (auth()->user()->estAdmin() && Route::has('codes.generer'))
-                <a class="btn" href="{{ route('codes.generer') }}">Codes et étiquettes</a>
+                <a class="btn" href="{{ route('codes.generer') }}">Codes des articles</a>
             @endif
         </div>
     </div>

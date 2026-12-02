@@ -10,6 +10,7 @@ use App\Models\Affectation;
 use App\Models\Centre;
 use App\Models\Materiel;
 use App\Models\User;
+use App\Services\Codes\CodeGenerator;
 use App\Services\Journal;
 use App\Services\Photos;
 use Illuminate\Http\UploadedFile;
@@ -82,6 +83,11 @@ class Materiels
                     $responsable,
                     acteur: $acteur,
                 );
+
+                if (config('codes.auto_a_la_creation')) {
+                    app(CodeGenerator::class)->attribuer($materiel, $acteur);
+                    $materiel->refresh();
+                }
 
                 return $materiel;
             });

@@ -4,6 +4,7 @@ use App\Http\Controllers\ExportController;
 use App\Http\Controllers\PhotoController;
 use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
+use App\Livewire\Codes\Index as Codes;
 use App\Livewire\Inventaires\Detail as DetailInventaire;
 use App\Livewire\Inventaires\Index as Inventaires;
 use App\Livewire\Journal\Index as Journal;
@@ -34,6 +35,8 @@ Route::middleware('auth')->group(function () {
     Route::get('/materiels/corbeille', Corbeille::class)->name('materiels.corbeille');
     Route::get('/materiels/{materiel}', FicheMateriel::class)->name('materiels.show');
     Route::get('/materiels/{materiel}/photo', PhotoController::class)->name('materiels.photo');
+
+    Route::get('/codes', Codes::class)->name('codes.generer');
 
     Route::get('/mon-materiel', MonMateriel::class)->name('mon-materiel');
     Route::get('/affectations', Affectations::class)->middleware('centre')->name('affectations.index');
