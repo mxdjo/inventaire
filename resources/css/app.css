@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* Charte reprise de la maquette (inventaire-eck.html), clair et sombre. */
+@theme {
+    --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    --color-fond: var(--bg);
+    --color-carte: var(--card);
+    --color-texte: var(--tx);
+    --color-discret: var(--mut);
+    --color-bordure: var(--bd);
+    --color-primaire: var(--pr);
+    --color-sur-primaire: var(--prt);
+    --color-ok: var(--ok);
+    --color-ko: var(--ko);
+    --color-doux: var(--soft);
+}
+
+:root {
+    --bg: #f4f6f9; --card: #fff; --tx: #1c2430; --mut: #667085; --bd: #dde1e8;
+    --pr: #1d6fb8; --prt: #fff; --ok: #1a7f4b; --ko: #b42318; --soft: #eaf2fa;
+    color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #12161c; --card: #1b222b; --tx: #e8ecf1; --mut: #9aa6b5; --bd: #2c3642;
+        --pr: #4a9be0; --prt: #0b1118; --ok: #4cc38a; --ko: #f97066; --soft: #1e2a38;
+        color-scheme: dark;
+    }
+}
+
+@layer base {
+    body { @apply bg-fond text-texte antialiased; font-size: 16px; line-height: 1.45; }
+    label { @apply block text-sm text-discret mt-3 mb-1; }
+    input:not([type=checkbox]):not([type=radio]), select, textarea {
+        @apply w-full rounded-lg border border-bordure bg-fond px-3 py-2.5 text-texte;
+    }
+    input:focus, select:focus, textarea:focus { @apply outline-2 outline-primaire; }
+}
+
+/* Composants : déclarés en @utility pour pouvoir être combinés avec @apply (Tailwind 4). */
+@utility carte { @apply bg-carte border border-bordure rounded-xl p-4 mb-3; }
+@utility btn { @apply inline-flex items-center justify-center gap-1 rounded-lg border border-bordure bg-carte px-3.5 py-2.5 text-texte cursor-pointer disabled:opacity-50; }
+@utility btn-primaire { @apply btn bg-primaire text-sur-primaire border-primaire font-semibold; }
+@utility btn-danger { @apply btn text-ko; }
+@utility puce { @apply inline-block rounded-full bg-doux px-2.5 py-0.5 text-sm mr-1.5; }
+@utility erreur { @apply text-ko text-sm mt-2; }
+@utility discret { @apply text-discret text-sm; }

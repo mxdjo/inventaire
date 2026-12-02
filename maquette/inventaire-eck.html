@@ -1,0 +1,621 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Inventaire du matériel ECK</title>
+<style>
+:root{--bg:#f4f6f9;--card:#fff;--tx:#1c2430;--mut:#667085;--bd:#dde1e8;--pr:#1d6fb8;--prt:#fff;--ok:#1a7f4b;--ko:#b42318;--soft:#eaf2fa;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12161c;--card:#1b222b;--tx:#e8ecf1;--mut:#9aa6b5;--bd:#2c3642;--pr:#4a9be0;--prt:#0b1118;--ok:#4cc38a;--ko:#f97066;--soft:#1e2a38;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#12161c;--card:#1b222b;--tx:#e8ecf1;--mut:#9aa6b5;--bd:#2c3642;--pr:#4a9be0;--prt:#0b1118;--ok:#4cc38a;--ko:#f97066;--soft:#1e2a38;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px}
+label{display:block;font-size:13px;color:var(--mut);margin:12px 0 4px}
+input,select,textarea{width:100%;padding:10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+textarea{min-height:70px}
+button{padding:10px 14px;border-radius:8px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;cursor:pointer}
+button.pr{background:var(--pr);color:var(--prt);border-color:var(--pr);font-weight:600}
+button.dg{color:var(--ko)}
+button:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>*{flex:1 1 140px}
+.row>button{flex:0 0 auto}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.grid2{grid-template-columns:1fr}}
+.mut{color:var(--mut);font-size:14px}
+.chip{display:inline-block;padding:2px 10px;border-radius:99px;background:var(--soft);font-size:13px;margin-right:6px}
+.bon{color:var(--ok)}.pasbon{color:var(--ko)}
+.item{display:flex;gap:12px}
+.item img,.ph{width:84px;height:84px;object-fit:cover;border-radius:8px;flex:none;background:var(--soft)}
+.ph{display:flex;align-items:center;justify-content:center;font-size:28px}
+.sug{border:1px solid var(--bd);border-radius:8px;background:var(--card);margin-top:2px;max-height:220px;overflow:auto}
+.sug button{display:block;width:100%;text-align:left;border:0;border-radius:0;border-bottom:1px solid var(--bd)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:76px;height:76px;object-fit:cover;border-radius:8px;border:3px solid transparent;cursor:pointer}
+.thumbs img.sel{border-color:var(--pr)}
+.err{color:var(--ko);font-size:14px;margin-top:8px}
+.tabs{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.tabs button.on{background:var(--soft);border-color:var(--pr)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--tx);color:var(--bg);padding:10px 16px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const DESIG=["Table","Table de conférence","Chaise","Chaise en plastique","Fauteuil","Banc","Bureau","Armoire","Armoire métallique","Étagère","Classeur","Tableau blanc","Tableau noir","Lit","Matelas","Ordinateur de bureau","Ordinateur portable","Imprimante","Photocopieuse","Vidéoprojecteur","Écran","Téléviseur","Climatiseur","Ventilateur","Réfrigérateur","Congélateur","Groupe électrogène","Onduleur","Sonorisation","Microphone","Haut-parleur","Extincteur","Bâtiment","Salle de réunion","Salle de classe","Bureau administratif","Clôture","Portail","Forage","Château d’eau","Toilettes","Cuisine","Réfectoire","Dortoir","Chapelle","Terrain"];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;","\u003e":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const norm=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+const slug=s=>norm(s).trim().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"");
+const today=()=>new Date().toISOString().slice(0,10);
+const fmt=d=>{try{return new Date(d).toLocaleDateString("fr-FR")}catch(e){return d||""}};
+let db=null,me=null,users=[],centres=[],items=[],loaded={u:false},dbFail=false;
+let view="list",F=null,SUG=[],err="",flt={c:"",q:"",t:""},armed=null,busy=false,centre="";try{centre=localStorage.getItem("eck_centre")||""}catch(e){}
+let affU="";let invs=[],ctrls=[],logs=[],invSel="",jq="",jr="",ionly=false,trs=[],TRL=[],trFor="",renId="",jal=false,trU="",tfl="";
+
+async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+function toast(m){const d=document.createElement("div");d.className="toast";d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2500)}
+
+(async()=>{
+  render();
+  const t=setTimeout(()=>{if(!db){dbFail=true;render()}},10000);
+  try{db=await window.claude.use("db")}catch(e){db=null}
+  clearTimeout(t);
+  if(!db){dbFail=true;render();return}
+  const bad=()=>{dbFail=true;render()};
+  db.collection("users").onSnapshot(s=>{users=s.docs.map(d=>({id:d.id,...d.data()}));loaded.u=true;seedAdmin();restore();refresh()},bad);
+  db.collection("centres").onSnapshot(s=>{centres=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.nom.localeCompare(b.nom));refresh()},bad);
+  db.collection("materiel").onSnapshot(s=>{items=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creeLe||0)-(a.creeLe||0));refresh()},bad);
+  db.collection("inventaires").onSnapshot(s=>{invs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creeLe||0)-(a.creeLe||0));refresh()},bad);
+  db.collection("controles").onSnapshot(s=>{ctrls=s.docs.map(d=>({id:d.id,...d.data()}));refresh()},bad);
+  db.collection("journal").onSnapshot(s=>{logs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.date||0)-(a.date||0));refresh()},bad);
+  db.collection("transferts").onSnapshot(s=>{trs=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.creeLe||0)-(a.creeLe||0));refresh()},bad);
+})();
+let seeding=false;
+async function seedAdmin(){
+  const a=users.find(u=>u.id==='admin');
+  if(seeding||(a&&a.v===1))return;
+  seeding=true;
+  try{
+    const salt=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');
+    await db.collection('users').doc('admin').set({nom:'Administrateur',role:'admin',salt,hash:await sha(salt+'admin'),creePar:'système',creeLe:Date.now(),v:1});
+  }catch(e){}
+  seeding=false;
+}
+function restore(){
+  try{const id=localStorage.getItem("eck_me");if(!me&&id){me=users.find(u=>u.id===id)||null}}catch(e){}
+  if(me){me=users.find(u=>u.id===me.id)||null}
+}
+function refresh(){if(view==="add"||view==="auth")return;if(document.activeElement&&/^(jc|inom|ivc|rn|tn|tt)/.test(document.activeElement.id))return;if(me&&(!centre||view==="centre")&&document.activeElement&&/INPUT|SELECT/.test(document.activeElement.tagName))return;render()}
+
+function render(){
+  const a=$("#app");
+  if(dbFail){a.innerHTML='<div class="card"><h2>Base de données indisponible</h2><p class="mut">Connectez-vous à claude.ai et rouvrez cette page. Les membres de l’équipe doivent avoir accès en tant que contributeurs.</p></div>';return}
+  if(!loaded.u){a.innerHTML='<div class="card mut">Chargement…</div>';return}
+  if(!users.length){a.innerHTML=setupHtml();return}
+  if(!me){a.innerHTML=loginHtml();return}
+  let h='<header class="top"><h1>Inventaire du matériel ECK</h1><div class="row" style="flex:none">'+(centre&&me.role==="admin"?'<button onclick="changeCentre()">📍 '+esc(centre)+' · Changer</button>':"")+'<span class="mut">'+esc(me.nom)+(me.role==="admin"?" (administrateur)":" (responsable)")+'</span><button onclick="logout()">Déconnexion</button></div></header>';
+  if(me.role!=="admin"){h+=affHtml();a.innerHTML=h;return}
+  if(!centre||view==="centre"){h+=centreHtml();a.innerHTML=h;return}
+  h+='<div class="tabs"><button class="'+(view==="list"?"on":"")+'" onclick="go(\'list\')">Matériel</button><button class="pr" onclick="startAdd()">+ Ajouter du matériel</button><button class="'+(view==="aff"?"on":"")+'" onclick="go(\'aff\')">Affectations</button>'+(me.role==="admin"?'<button class="'+(view==="inv"?"on":"")+'" onclick="go(\'inv\')">Inventaires</button><button class="'+(view==="journal"?"on":"")+'" onclick="go(\'journal\')">Journal</button><button class="'+(view==="trans"?"on":"")+'" onclick="go(\'trans\')">Transferts</button><button class="'+(view==="users"?"on":"")+'" onclick="go(\'users\')">Utilisateurs</button>':"")+'</div>';
+  if(view==="add")h+=addHtml();else if(view==="users"&&me.role==="admin")h+=usersHtml();else if(view==="aff")h+=affHtml();else if(view==="inv")h+=invHtml();else if(view==="journal")h+=journalHtml();else if(view==="trans")h+=transHtml();else h+=listHtml();
+  a.innerHTML=h;
+}
+function go(v){view=v;err="";armed=null;if(v==="inv")invSel="";render()}
+
+/* ---------- Connexion ---------- */
+function setupHtml(){return '<div class="card"><h2>Première utilisation : créer le compte administrateur</h2>'+userFields(false)+'<div class="err">'+esc(err)+'</div><p><button class="pr" onclick="createUser(true)">Créer et entrer</button></p></div>'}
+function loginHtml(){return '<div class="card" style="max-width:400px;margin:40px auto"><h2>Connexion</h2><label>Identifiant</label><input id="lu" autocapitalize="none" autocomplete="username"><label>Mot de passe</label><input id="lp" type="password" autocomplete="current-password" onkeydown="if(event.key===\'Enter\')login()"><div class="err">'+esc(err)+'</div><p><button class="pr" onclick="login()">Se connecter</button></p></div>'}
+async function login(){
+  const id=slug($("#lu").value),p=$("#lp").value,u=users.find(x=>x.id===id);
+  if(!u||(await sha(u.salt+p))!==u.hash){err="Identifiant ou mot de passe incorrect.";view="auth";render();return}
+  me=u;err="";view="list";try{localStorage.setItem("eck_me",u.id)}catch(e){}render();
+}
+function logout(){me=null;view="list";try{localStorage.removeItem("eck_me")}catch(e){}render()}
+function userFields(role){return '<label>Identifiant</label><input id="nu" autocapitalize="none"><label>Nom complet</label><input id="nn"><label>Mot de passe (4 caractères minimum)</label><input id="np" type="password">'+(role?'<label>Rôle</label><select id="nr"><option value="membre">Responsable de coordination</option><option value="admin">Administrateur</option></select>':"")}
+async function createUser(first){
+  const id=slug($("#nu").value),nom=$("#nn").value.trim(),p=$("#np").value,role=first?"admin":($("#nr")?$("#nr").value:"membre");
+  if(!id||!nom||p.length<4){err="Identifiant, nom et mot de passe (4 caractères min.) sont obligatoires.";view=first?"auth":"users";render();return}
+  if(users.find(u=>u.id===id)){err="Cet identifiant existe déjà.";view=first?"auth":"users";render();return}
+  const salt=[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,"0")).join("");
+  try{
+    await db.collection("users").doc(id).set({nom,role,salt,hash:await sha(salt+p),creePar:me?me.nom:nom,creeLe:Date.now()});
+    err="";
+    if(first){me={id,nom,role};try{localStorage.setItem("eck_me",id)}catch(e){}view="list"}
+    else{toast("Utilisateur créé");logSys("Compte créé",nom+" ("+id+") · rôle "+role)}
+    render();
+  }catch(e){err="Création impossible : "+(e.message||e.code||"erreur");render()}
+}
+function usersHtml(){
+  let h='<div class="card"><h2>Nouvel utilisateur</h2>'+userFields(true)+'<div class="err">'+esc(err)+'</div><p><button class="pr" onclick="createUser(false)">Créer l’utilisateur</button></p></div><div class="card"><h2>Utilisateurs ('+users.length+')</h2>';
+  users.forEach(u=>{h+='<div class="row" style="border-top:1px solid var(--bd);padding:8px 0"><div><b>'+esc(u.nom)+'</b> <span class="mut">'+esc(u.id)+' · '+(u.role==="admin"?"administrateur":"responsable")+'</span></div>'+(u.id!==me.id?'<button class="dg" onclick="delUser(\''+esc(u.id)+'\')">'+(armed==="u"+u.id?"Confirmer ?":"Supprimer")+'</button>':"")+'</div>'});
+  return h+'</div>';
+}
+async function delUser(id){if(armed!=="u"+id){armed="u"+id;render();return}armed=null;const du=users.find(x=>x.id===id);await db.collection("users").doc(id).delete();logSys("Compte supprimé",du?du.nom:id);toast("Utilisateur supprimé")}
+
+/* ---------- Liste ---------- */
+function listHtml(){
+  const q=norm(flt.q);
+  const L=getList();
+  let h='<div class="card"><div class="row"><div><label>Centre ECK</label><select onchange="flt.c=this.value;render()"><option value="" '+(!flt.c?"selected":"")+'>Mon centre ('+esc(centre)+')</option><option value="*" '+(flt.c==="*"?"selected":"")+'>Tous les centres</option>'+centres.map(c=>'<option '+(flt.c===c.nom?"selected":"")+' value="'+esc(c.nom)+'">'+esc(c.nom)+'</option>').join("")+'</select></div><div><label>Type</label><select onchange="flt.t=this.value;render()"><option value="">Tous</option><option value="mobilier" '+(flt.t==="mobilier"?"selected":"")+'>Mobilier</option><option value="immobilier" '+(flt.t==="immobilier"?"selected":"")+'>Immobilier</option></select></div><div><label>Recherche</label><input value="'+esc(flt.q)+'" onchange="flt.q=this.value;render()" placeholder="puis Entrée : désignation, code…"></div></div>';
+  h+='<div class="row" style="margin-top:10px"><span class="mut">'+L.length+' article(s)</span><button class="pr" onclick="exportXlsx()">⬇ Exporter en Excel</button>'+(me.role==="admin"?'<button onclick="genCodes()" '+(busy?"disabled":"")+'>Générer les codes manquants</button>':"")+'</div></div>';
+  if(!L.length)h+='<div class="card mut">Aucun matériel enregistré pour l’instant.</div>';
+  L.forEach(i=>{
+    h+='<div class="card item">'+(i.photo?'<img src="'+esc(i.photo)+'" alt="">':'<div class="ph">📦</div>')+'<div style="flex:1;min-width:0"><b>'+esc(i.designation)+'</b> × '+esc(i.quantite)+(i.code?' <span class="chip">'+esc(i.code)+'</span>':"")+'<div><span class="chip">'+esc(i.centre)+'</span><span class="chip">'+esc(i.type)+'</span>'+(i.affecteNom?'<span class="chip">👤 '+esc(i.affecteNom)+'</span>':"")+'<span class="'+(i.etat==="bon"?"bon":"pasbon")+'">'+(i.etat==="bon"?"Bon état":"Pas bon")+'</span></div><div class="mut">'+esc(i.emplacement)+(i.responsable?" · Resp. : "+esc(i.responsable):"")+(i.dateAcquisition?" · Acquis le "+fmt(i.dateAcquisition):"")+'</div>'+(i.observations?'<div class="mut">'+esc(i.observations)+'</div>':"")+'<div class="mut">Enregistré par '+esc(i.enregistrePar)+' le '+fmt(i.creeLe)+'</div>'+itemLog(i.id)+renameUi(i)+(me.role==="admin"?'<button class="dg" style="margin-top:6px" onclick="delItem(\''+esc(i.id)+'\')">'+(armed===i.id?"Confirmer ?":"Supprimer")+'</button>':"")+'</div></div>';
+  });
+  return h;
+}
+async function delItem(id){if(armed!==id){armed=id;render();return}armed=null;const it=items.find(x=>x.id===id);await db.collection("materiel").doc(id).delete();if(it)logEv(it,"Suppression","Article supprimé");toast("Supprimé")}
+async function genCodes(){
+  busy=true;render();
+  const ab=c=>norm(c).replace(/[^a-z0-9]/g,"").slice(0,4).toUpperCase()||"ECK";
+  const seq={};
+  items.forEach(i=>{if(i.code){const m=i.code.match(/^(.*)-(\d+)$/);if(m)seq[m[1]]=Math.max(seq[m[1]]||0,+m[2])}});
+  const todo=items.filter(i=>!i.code).sort((a,b)=>(a.creeLe||0)-(b.creeLe||0));
+  try{for(const i of todo){const p=ab(i.centre)+"-"+(i.type==="mobilier"?"MOB":"IMM");seq[p]=(seq[p]||0)+1;const cd=p+"-"+String(seq[p]).padStart(4,"0");await db.collection("materiel").doc(i.id).update({code:cd});logEv(i,"Code","Code attribué : "+cd)}toast(todo.length+" code(s) généré(s)")}
+  catch(e){toast("Erreur lors de la génération")}
+  busy=false;render();
+}
+
+/* ---------- Affectations ---------- */
+let AFFL=[];
+function affFields(id){
+  const u=users.find(x=>x.id===id);
+  if(!u)return {affecteA:'',affecteNom:'',affecteLe:0,historique:[]};
+  return {affecteA:u.id,affecteNom:u.nom,affecteLe:Date.now(),affecteParId:me.id,historique:[{a:u.nom,date:Date.now(),par:me.nom}]};
+}
+async function affect(k,uid){
+  const i=AFFL[k];if(!i)return;
+  const u=users.find(x=>x.id===uid);
+  const hist=(i.historique||[]).concat([{a:u?u.nom:'(affectation retirée)',date:Date.now(),par:me.nom}]);
+  try{
+    await db.collection('materiel').doc(i.id).update({affecteA:u?u.id:'',affecteNom:u?u.nom:'',affecteLe:u?Date.now():0,affecteParId:me.id,responsable:u?u.nom:(i.responsable||''),historique:hist});
+    logEv({...i,affecteNom:u?u.nom:'',affecteA:u?u.id:''},'Affectation',(i.affecteNom||'non affecté')+' → '+(u?u.nom:'non affecté'));toast(u?'Affecté à '+u.nom:'Affectation retirée');
+  }catch(e){toast('Échec de l’affectation')}
+}
+function askEtat(k){const i=AFFL[k];if(!i)return;armed='e'+i.id;render()}
+async function setEtat(k,ok){
+  const i=AFFL[k];if(!i)return;armed=null;
+  try{await db.collection('materiel').doc(i.id).update({etat:ok?'bon':'pas bon'});logEv(i,'État',i.etat+' → '+(ok?'bon':'pas bon'));toast('État mis à jour')}catch(e){toast('Échec de la mise à jour')}
+}
+function affHtml(){
+  const admin=me.role==='admin';
+  const who=admin&&affU?affU:me.id;
+  const wu=users.find(u=>u.id===who)||me;
+  AFFL=[];TRL=[];
+  const mine=items.filter(i=>i.affecteA===who);
+  const bad=mine.filter(i=>i.etat!=='bon').length;
+  let h=`<div class='card'><h2>${who===me.id?'Mon matériel':'Matériel affecté à '+esc(wu.nom)}</h2>`;
+  if(admin)h+=`<label>Voir le matériel de</label><select onchange='affU=this.value;render()'><option value=''>Moi-même</option>${users.filter(u=>u.id!==me.id).map(u=>`<option value='${esc(u.id)}' ${affU===u.id?'selected':''}>${esc(u.nom)}</option>`).join('')}</select>`;
+  h+=`<p class='mut'>${mine.length} article(s)${bad?' · '+bad+' pas en bon état':''}</p></div>`;
+  h+=incomingTr(who);
+  if(!mine.length)h+=`<div class='card mut'>Aucun matériel affecté pour l’instant.</div>`;
+  mine.forEach(i=>{
+    const k=AFFL.push(i)-1;
+    const ok=i.etat==='bon';
+    h+=`<div class='card item'>${i.photo?`<img src='${esc(i.photo)}' alt=''>`:`<div class='ph'>📦</div>`}<div style='flex:1;min-width:0'><b>${esc(i.designation)}</b> × ${esc(i.quantite)}${i.code?` <span class='chip'>${esc(i.code)}</span>`:''}<div><span class='chip'>${esc(i.centre)}</span><span class='${ok?'bon':'pasbon'}'>${ok?'Bon état':'Pas bon'}</span></div><div class='mut'>${esc(i.emplacement)}${i.affecteLe?' · Affecté le '+fmt(i.affecteLe):''}</div>${i.observations?`<div class='mut'>${esc(i.observations)}</div>`:''}<div class='row' style='margin-top:6px'>${armed==='e'+i.id?`<button class='pr' onclick='setEtat(${k},${ok?0:1})'>Confirmer : ${ok?'passer en pas bon':'passer en bon état'}</button><button onclick='armed=null;render()'>Annuler</button>`:`<button onclick='askEtat(${k})'>${ok?'Signaler : pas bon':'Marquer : bon état'}</button>`}</div>`+invJustifHtml(i,k)+transferUi(i,k)+itemLog(i.id);
+    const hist=(i.historique||[]).slice().reverse();
+    if(hist.length)h+=`<details class='mut'><summary>Historique</summary>${hist.map(x=>`<div>${fmt(x.date)} : ${esc(x.a)} (par ${esc(x.par)})</div>`).join('')}</details>`;
+    h+=`</div></div>`;
+  });
+  if(admin){
+    const C=items.filter(i=>i.centre===centre).sort((a,b)=>(a.affecteA?1:0)-(b.affecteA?1:0));
+    h+=`<div class='card'><h2>Affecter du matériel · ${esc(centre)}</h2><p class='mut'>Choisissez le responsable de chaque article. Les articles non affectés sont en premier.</p>`;
+    if(!C.length)h+=`<div class='mut'>Aucun matériel dans ce centre.</div>`;
+    C.forEach(i=>{
+      const k=AFFL.push(i)-1;
+      h+=`<div class='row' style='border-top:1px solid var(--bd);padding:8px 0'><div><b>${esc(i.designation)}</b> × ${esc(i.quantite)} <span class='mut'>${esc(i.emplacement)}${i.code?' · '+esc(i.code):''}</span></div><select onchange='affect(${k},this.value)'><option value=''>— Non affecté —</option>${users.map(u=>`<option value='${esc(u.id)}' ${i.affecteA===u.id?'selected':''}>${esc(u.nom)}</option>`).join('')}</select></div>`;
+    });
+    h+=`</div>`;
+  }
+  return h;
+}
+
+/* ---------- Justification d'inventaire ---------- */
+function justifHtml(i,k){
+  const j=i.justif,L={present:'Présent',absent:'Absent',endommage:'Endommagé'};
+  return `<div class='mut' style='margin-top:8px'>Dernier inventaire : ${j?L[j.statut]+' le '+fmt(j.date)+(j.commentaire?' · '+esc(j.commentaire):''):'non justifié'}</div><div class='row'><select id='js${k}'><option value='present'>Présent</option><option value='absent'>Absent</option><option value='endommage'>Endommagé</option></select><input id='jc${k}' placeholder='Justification / commentaire'><button class='pr' onclick='justifier(${k})'>Justifier</button></div>`;
+}
+async function justifier(k){
+  const i=AFFL[k];if(!i)return;
+  const st=document.getElementById('js'+k).value,c=document.getElementById('jc'+k).value.trim();
+  if(st!=='present'&&!c){toast('Précisez une justification');return}
+  const j={statut:st,commentaire:c,date:Date.now(),par:me.nom};
+  try{await db.collection('materiel').doc(i.id).update({justif:j,justifs:(i.justifs||[]).concat([j]),etat:st==='endommage'?'pas bon':i.etat});toast('Justification enregistrée')}
+  catch(e){toast('Échec de l’enregistrement')}
+}
+
+/* ---------- Journal et inventaires ---------- */
+const fmtDT=d=>{try{return new Date(d).toLocaleString('fr-FR')}catch(e){return ''}};
+const LST={present:'Présent',absent:'Absent',endommage:'Endommagé'};
+async function logEv(i,action,detail){
+  try{await db.collection('journal').add({item:i.id,designation:i.designation||'',centre:i.centre||'',code:i.code||'',action,detail:detail||'',par:me.nom,parId:me.id,resp:i.affecteNom||i.responsable||'',respId:i.affecteA||'',date:Date.now()})}catch(e){}
+}
+function logLine(l){return `<div style='border-top:1px solid var(--bd);padding:8px 0'><b>${esc(l.action)}</b> · ${esc(l.designation)}${l.code?' ('+esc(l.code)+')':''} <span class='chip'>${esc(l.centre)}</span><div class='mut'>${esc(l.detail)}</div><div class='mut'>${fmtDT(l.date)} · par ${esc(l.par)}${l.resp?' · responsable : '+esc(l.resp):''}</div></div>`}
+function itemLog(id){const L=logs.filter(l=>l.item===id);return L.length?`<details class='mut'><summary>Journal des changements (${L.length})</summary>${L.map(logLine).join('')}</details>`:''}
+function getLogs(){const q=norm(jq);return logs.filter(l=>(!jr||l.respId===jr)&&(!q||norm([l.designation,l.code,l.action,l.detail,l.par,l.resp,l.centre].join(' ')).includes(q)))}
+function journalHtml(){
+  const all=getLogs(),L=all.slice(0,300);
+  let h=`<div class='card'><h2>Journal des changements</h2><div class='row'><div><label>Responsable</label><select onchange='jr=this.value;render()'><option value=''>Tous</option>${users.map(u=>`<option value='${esc(u.id)}' ${jr===u.id?'selected':''}>${esc(u.nom)}</option>`).join('')}</select></div><div><label>Recherche (puis Entrée)</label><input value='${esc(jq)}' onchange='jq=this.value;render()' placeholder='article, code, action…'></div></div><div class='row' style='margin-top:10px'><span class='mut'>${all.length} évènement(s)${all.length>300?' · 300 plus récents affichés':''}</span><button class='pr' onclick='exportJournal()'>⬇ Exporter en Excel</button></div></div>`;
+  h+=L.length?`<div class='card'>${L.map(logLine).join('')}</div>`:`<div class='card mut'>Aucun évènement.</div>`;
+  return h;
+}
+function exportJournal(){
+  saveXlsx(getLogs().map(l=>({'Date':fmtDT(l.date),'Action':l.action,'Détail':l.detail,'Centre ECK':l.centre,'Code':l.code,'Désignation':l.designation,'Responsable':l.resp,'Effectué par':l.par})),[20,16,40,16,14,28,20,20],'Journal','journal-'+today()+'.xlsx');
+}
+async function saveXlsx(rows,wid,sheet,name){
+  if(!window.XLSX){toast('Bibliothèque Excel non chargée');return}
+  if(!rows.length){toast('Rien à exporter');return}
+  const ws=XLSX.utils.json_to_sheet(rows);ws['!cols']=wid.map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,sheet);
+  const buf=XLSX.write(wb,{type:'array',bookType:'xlsx'});
+  try{const d=await window.claude.use('downloads');if(!d){toast('Téléchargement indisponible ici');return}await d.save({filename:name,data:new Uint8Array(buf)});toast('Fichier exporté');logSys('Export',name)}
+  catch(e){if(!(e&&e.code==='declined'))toast('Export impossible')}
+}
+function lastCtrl(i){return ctrls.filter(c=>c.item===i.id).sort((a,b)=>((b.verif||b.just||{}).date||0)-((a.verif||a.just||{}).date||0))[0]}
+function ctrlText(c){if(!c)return '';return c.verif?'Vérifié : '+LST[c.verif.statut]+' / '+c.verif.etat+(c.verif.commentaire?' — '+c.verif.commentaire:''):(c.just?'Justifié : '+LST[c.just.statut]+(c.just.commentaire?' — '+c.just.commentaire:''):'')}
+function openInv(){return invs.find(v=>v.statut==='ouvert')}
+function inScope(v,i){return !v.centre||i.centre===v.centre}
+function ctrl(vid,iid){return ctrls.find(c=>c.id===vid+'__'+iid)}
+function invStats(v){const L=items.filter(i=>inScope(v,i));const cs=L.map(i=>ctrl(v.id,i.id));return {n:L.length,nj:cs.filter(c=>c&&c.just).length,nv:cs.filter(c=>c&&c.verif).length}}
+function backInv(){invSel='';armed=null;render()}
+function selInv(k){invSel=invs[k].id;armed=null;render()}
+async function saveCtrl(v,i,part){
+  const ex=ctrl(v.id,i.id)||{};const {id:_x,...rest}=ex;
+  const base={inv:v.id,invNom:v.nom,item:i.id,designation:i.designation,code:i.code||'',centre:i.centre,emplacement:i.emplacement||'',resp:i.affecteNom||i.responsable||'',respId:i.affecteA||''};
+  await db.collection('controles').doc(v.id+'__'+i.id).set({...rest,...base,...part});
+}
+function invHtml(){
+  const v=invSel&&invs.find(x=>x.id===invSel);
+  if(v)return invDetail(v);
+  const o=openInv(),d=new Date();
+  let h=`<div class='card'><h2>Inventaires</h2><p class='mut'>Un inventaire est une campagne de vérification (par exemple chaque trimestre) : les responsables justifient leur matériel, l’équipe de patrimoine le contrôle article par article, puis l’inventaire est clôturé et exporté.</p>`;
+  if(o)h+=`<p>Un inventaire est en cours : <b>${esc(o.nom)}</b>. Clôturez-le avant d’en ouvrir un nouveau.</p>`;
+  else h+=`<h3 style='margin:12px 0 0'>Ouvrir un nouvel inventaire</h3><label>Nom</label><input id='inom' value='Inventaire T${Math.floor(d.getMonth()/3)+1} ${d.getFullYear()}'><div class='grid2'><div><label>Périmètre</label><select id='ic'><option value=''>Tous les centres</option>${centres.map(c=>`<option value='${esc(c.nom)}'>${esc(c.nom)}</option>`).join('')}</select></div><div><label>Échéance (facultatif)</label><input id='ifin' type='date'></div></div><p><button class='pr' onclick='createInv()'>Ouvrir l’inventaire</button></p>`;
+  h+=`</div>`;
+  invs.forEach((x,k)=>{const s=invStats(x);h+=`<div class='card'><div class='row'><div><b>${esc(x.nom)}</b> <span class='chip'>${x.statut==='ouvert'?'En cours':'Clôturé'}</span><div class='mut'>${x.centre?esc(x.centre):'Tous les centres'}${x.fin?' · échéance '+fmt(x.fin):''} · ${fmt(x.creeLe)}</div><div class='mut'>Vérifiés ${s.nv}/${s.n} · Justifiés ${s.nj}/${s.n}</div></div><button onclick='selInv(${k})'>Voir</button></div></div>`});
+  if(!invs.length)h+=`<div class='card mut'>Aucun inventaire pour l’instant.</div>`;
+  return h;
+}
+async function createInv(){
+  const nom=document.getElementById('inom').value.trim(),c=document.getElementById('ic').value,fin=document.getElementById('ifin').value;
+  if(!nom){toast('Donnez un nom à l’inventaire');return}
+  if(openInv()){toast('Un inventaire est déjà ouvert');return}
+  const id='i'+Date.now().toString(36);
+  try{await db.collection('inventaires').doc(id).set({nom,centre:c,fin:fin||'',statut:'ouvert',creePar:me.nom,creeLe:Date.now()});invSel=id;render()}
+  catch(e){toast('Création impossible')}
+}
+async function closeInv(){
+  const v=invs.find(x=>x.id===invSel);if(!v)return;
+  if(armed!=='close'){armed='close';render();return}
+  armed=null;
+  try{await db.collection('inventaires').doc(v.id).update({statut:'clos',clos:Date.now(),closPar:me.nom});toast('Inventaire clôturé')}
+  catch(e){toast('Échec de la clôture')}
+}
+function invDetail(v){
+  const open=v.statut==='ouvert',s=invStats(v);
+  AFFL=[];
+  let L=items.filter(i=>inScope(v,i)).sort((a,b)=>((a.affecteNom||a.responsable||'zzz')+a.designation).localeCompare((b.affecteNom||b.responsable||'zzz')+b.designation));
+  if(ionly)L=L.filter(i=>{const c=ctrl(v.id,i.id);return !(c&&c.verif)});
+  let h=`<div class='card'><div class='row'><button onclick='backInv()'>← Retour</button><h2 style='margin:0'>${esc(v.nom)} <span class='chip'>${open?'En cours':'Clôturé'}</span></h2></div><p class='mut'>${v.centre?esc(v.centre):'Tous les centres'}${v.fin?' · échéance '+fmt(v.fin):''} · ouvert par ${esc(v.creePar)} le ${fmt(v.creeLe)}${v.clos?' · clôturé le '+fmt(v.clos):''}</p><p>Vérifiés par l’équipe : <b>${s.nv}/${s.n}</b> · Justifiés par les responsables : <b>${s.nj}/${s.n}</b></p><div class='row'><button class='pr' onclick='exportInv()'>⬇ Rapport Excel</button>${open?`<button class='dg' onclick='closeInv()'>${armed==='close'?'Confirmer la clôture ?':'Clôturer l’inventaire'}</button>`:''}</div><label style='display:flex;gap:8px;align-items:center'><input type='checkbox' style='width:auto' ${ionly?'checked':''} onchange='ionly=this.checked;render()'> Seulement les articles non vérifiés par l’équipe</label></div>`;
+  L.forEach(i=>{
+    const k=AFFL.push(i)-1,c=ctrl(v.id,i.id)||{};
+    h+=`<div class='card'><b>${esc(i.designation)}</b> × ${esc(i.quantite)}${i.code?` <span class='chip'>${esc(i.code)}</span>`:''}<div class='mut'>${esc(i.centre)} · ${esc(i.emplacement)} · Responsable : ${esc(i.affecteNom||i.responsable||'—')} · État actuel : ${i.etat==='bon'?'bon':'pas bon'}</div><div class='mut'>Justification : ${c.just?LST[c.just.statut]+' · '+esc(c.just.par)+' le '+fmt(c.just.date)+(c.just.commentaire?' · '+esc(c.just.commentaire):''):'aucune'}</div><div class='mut'>Vérification : ${c.verif?LST[c.verif.statut]+' / '+esc(c.verif.etat)+' · '+esc(c.verif.par)+' le '+fmt(c.verif.date)+(c.verif.commentaire?' · '+esc(c.verif.commentaire):''):'non vérifié'}</div>`;
+    if(open)h+=`<div class='row' style='margin-top:6px'><select id='ivs${k}'><option value='present'>Présent</option><option value='absent'>Absent</option><option value='endommage'>Endommagé</option></select><select id='ive${k}'><option value='bon' ${i.etat==='bon'?'selected':''}>État : bon</option><option value='pas bon' ${i.etat!=='bon'?'selected':''}>État : pas bon</option></select><input id='ivc${k}' placeholder='Commentaire'><button class='pr' onclick='invVerif(${k})'>Valider</button></div>`;
+    h+=`</div>`;
+  });
+  if(!L.length)h+=`<div class='card mut'>Aucun article à afficher.</div>`;
+  return h;
+}
+async function invVerif(k){
+  const i=AFFL[k],v=invs.find(x=>x.id===invSel);if(!i||!v||v.statut!=='ouvert')return;
+  const st=document.getElementById('ivs'+k).value,et=document.getElementById('ive'+k).value,c=document.getElementById('ivc'+k).value.trim();
+  if((st!=='present'||et!=='bon')&&!c){toast('Précisez un commentaire');return}
+  try{
+    await saveCtrl(v,i,{verif:{statut:st,etat:et,commentaire:c,par:me.nom,date:Date.now()}});
+    if(et!==i.etat)await db.collection('materiel').doc(i.id).update({etat:et});
+    await logEv(i,'Vérification',v.nom+' : '+LST[st]+' · état '+et+(c?' — '+c:''));
+    toast('Vérification enregistrée');
+  }catch(e){toast('Échec de l’enregistrement')}
+}
+function invJustifHtml(i,k){
+  const v=openInv();
+  const last=ctrls.filter(c=>c.item===i.id&&c.just).sort((a,b)=>b.just.date-a.just.date)[0];
+  let h=`<div class='mut' style='margin-top:8px'>Dernière justification : ${last?esc(last.invNom)+' · '+LST[last.just.statut]+' le '+fmt(last.just.date)+(last.just.commentaire?' · '+esc(last.just.commentaire):''):'aucune'}</div>`;
+  if(v&&inScope(v,i))h+=`<div class='row'><select id='js${k}'><option value='present'>Présent</option><option value='absent'>Absent</option><option value='endommage'>Endommagé</option></select><input id='jc${k}' placeholder='Justification / commentaire'><button class='pr' onclick='invJustifier(${k})'>Justifier (${esc(v.nom)})</button></div>`;
+  else h+=`<div class='mut'>Aucun inventaire en cours pour cet article.</div>`;
+  return h;
+}
+async function invJustifier(k){
+  const i=AFFL[k],v=openInv();if(!i||!v)return;
+  const st=document.getElementById('js'+k).value,c=document.getElementById('jc'+k).value.trim();
+  if(st!=='present'&&!c){toast('Précisez une justification');return}
+  try{
+    await saveCtrl(v,i,{just:{statut:st,commentaire:c,par:me.nom,date:Date.now()}});
+    if(st==='endommage'&&i.etat==='bon'){await db.collection('materiel').doc(i.id).update({etat:'pas bon'});await logEv(i,'État','bon → pas bon (justification)')}
+    await logEv(i,'Justification',v.nom+' : '+LST[st]+(c?' — '+c:''));
+    toast('Justification enregistrée');
+  }catch(e){toast('Échec de l’enregistrement')}
+}
+function exportInv(){
+  const v=invs.find(x=>x.id===invSel);if(!v)return;
+  const rows=items.filter(i=>inScope(v,i)).map(i=>{const c=ctrl(v.id,i.id)||{},ve=c.verif,ju=c.just;
+    return {'Centre ECK':i.centre,'Code':i.code||'','Désignation':i.designation,'Emplacement':i.emplacement||'','Responsable':i.affecteNom||i.responsable||'','Quantité':i.quantite,'Justification responsable':ju?LST[ju.statut]:'','Commentaire responsable':ju?ju.commentaire:'','Date justification':ju?fmt(ju.date):'','Vérification équipe':ve?LST[ve.statut]:'','État constaté':ve?ve.etat:'','Commentaire équipe':ve?ve.commentaire:'','Vérifié par':ve?ve.par:'','Date vérification':ve?fmt(ve.date):'','Résultat':!ve?'Non vérifié':(ve.statut!=='present'||ve.etat!=='bon'?'Anomalie':'Conforme')}});
+  saveXlsx(rows,[16,14,28,22,20,10,16,26,14,16,12,26,18,14,14],'Inventaire','inventaire-'+slug(v.nom)+'-'+today()+'.xlsx');
+}
+
+/* ---------- Centre (espace de travail) et export ---------- */
+function centreHtml(){return '<div class="card" style="max-width:480px;margin:24px auto"><h2>Dans quel Centre ECK travaillez-vous ?</h2><p class="mut">Vous ne le choisissez qu’une fois : tout ce que vous ajoutez sera enregistré dans ce centre. Pour en changer, utilisez le bouton en haut à droite.</p><label>Centre ECK</label><select id="fc"><option value="">— Choisir —</option>'+centres.map(c=>'<option '+(centre===c.nom?"selected":"")+' value="'+esc(c.nom)+'">'+esc(c.nom)+'</option>').join("")+'</select><label>ou ajouter un nouveau centre</label><input id="fcn" placeholder="Nom du nouveau centre"><div class="err">'+esc(err)+'</div><p class="row"><button class="pr" onclick="setCentre()">Valider</button>'+(centre?'<button onclick="go(\'list\')">Annuler</button>':"")+'</p></div>'}
+async function setCentre(){
+  let c=$("#fc").value;const n=$("#fcn").value.trim();
+  if(n){c=n;if(!centres.find(x=>x.nom===n)){try{await db.collection("centres").doc(slug(n)||"centre").set({nom:n})}catch(e){err="Impossible d’ajouter le centre.";render();return}}}
+  if(!c){err="Choisissez ou ajoutez un centre.";render();return}
+  centre=c;flt.c="";err="";try{localStorage.setItem("eck_centre",c)}catch(e){}
+  view="list";render();
+}
+function changeCentre(){view="centre";err="";render()}
+function getList(){const q=norm(flt.q);return items.filter(i=>(flt.c==="*"||i.centre===(flt.c||centre))&&(!flt.t||i.type===flt.t)&&(!q||norm([i.designation,i.emplacement,i.responsable,i.code,i.observations].join(" ")).includes(q)))}
+async function exportXlsx(){
+  if(!window.XLSX){toast("Bibliothèque Excel non chargée");return}
+  const L=getList();if(!L.length){toast("Rien à exporter");return}
+  const rows=L.map(i=>({"Code":i.code||"","Centre ECK":i.centre,"Type":i.type,"Désignation":i.designation,"Emplacement":i.emplacement,"Responsable":i.responsable||"","Quantité":i.quantite,"État":i.etat,"Observations":i.observations||"","Date d’acquisition":i.dateAcquisition?fmt(i.dateAcquisition):"","Affecté à":i.affecteNom||"","Dernier inventaire":(lastCtrl(i)||{}).invNom||"","Dernier contrôle":ctrlText(lastCtrl(i)),"Enregistré par":i.enregistrePar,"Date d’enregistrement":fmt(i.creeLe)}));
+  const ws=XLSX.utils.json_to_sheet(rows);
+  ws["!cols"]=[14,16,12,28,22,20,10,10,34,16,20,24,30,18,18].map(w=>({wch:w}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Matériel");
+  const buf=XLSX.write(wb,{type:"array",bookType:"xlsx"});
+  const name="inventaire-"+(slug(flt.c==="*"?"tous-centres":(flt.c||centre))||"eck")+"-"+today()+".xlsx";
+  try{const d=await window.claude.use("downloads");if(!d){toast("Téléchargement indisponible ici");return}await d.save({filename:name,data:new Uint8Array(buf)});toast("Fichier exporté");logSys("Export",name)}
+  catch(e){if(!(e&&e.code==="declined"))toast("Export impossible")}
+}
+
+/* ---------- Ajout ---------- */
+function startAdd(){
+  if(!centre){changeCentre();return}
+  F={step:2,centre:centre,aff:"",type:"mobilier",designation:"",emplacement:"",responsable:"",quantite:1,etat:"bon",observations:"",date:today(),photos:[],main:0};
+  err="";view="add";render();
+}
+function addHtml(){
+  if(F.step===1){
+    return '<div class="card"><h2>Étape 1 : quel Centre ECK ?</h2><p class="mut">Choisissez le centre avant de saisir le matériel.</p><label>Centre ECK</label><select id="fc"><option value="">— Choisir —</option>'+centres.map(c=>'<option '+(F.centre===c.nom?"selected":"")+' value="'+esc(c.nom)+'">'+esc(c.nom)+'</option>').join("")+'</select><label>ou ajouter un nouveau centre</label><input id="fcn" placeholder="Nom du nouveau centre"><div class="err">'+esc(err)+'</div><p class="row"><button class="pr" onclick="step1()">Continuer</button><button onclick="go(\'list\')">Annuler</button></p></div>';
+  }
+  return '<div class="card"><h2>Nouveau matériel</h2><p><span class="chip">📍 '+esc(F.centre)+'</span></p>'+
+  '<div class="grid2"><div><label>Type</label><select onchange="F.type=this.value"><option value="mobilier" '+(F.type==="mobilier"?"selected":"")+'>Mobilier</option><option value="immobilier" '+(F.type==="immobilier"?"selected":"")+'>Immobilier</option></select></div>'+
+  '<div style="position:relative"><label>Désignation (tapez 3 lettres)</label><input id="fd" autocomplete="off" value="'+esc(F.designation)+'" oninput="onDesig(this.value)"><div id="sug"></div></div>'+
+  '<div><label>Emplacement</label><input value="'+esc(F.emplacement)+'" oninput="F.emplacement=this.value"></div>'+
+  '<div><label>Responsable</label><input value="'+esc(F.responsable)+'" oninput="F.responsable=this.value"></div>'+
+  '<div><label>Affecter à (utilisateur)</label><select onchange="F.aff=this.value"><option value="">— Non affecté —</option>'+users.map(u=>'<option value="'+esc(u.id)+'" '+(F.aff===u.id?"selected":"")+'>'+esc(u.nom)+'</option>').join("")+'</select></div>'+
+  '<div><label>Quantité</label><input type="number" min="1" value="'+esc(F.quantite)+'" oninput="F.quantite=this.value"></div>'+
+  '<div><label>État</label><select onchange="F.etat=this.value"><option value="bon" '+(F.etat==="bon"?"selected":"")+'>Bon</option><option value="pas bon" '+(F.etat!=="bon"?"selected":"")+'>Pas bon</option></select></div>'+
+  '<div><label>Date d’acquisition</label><input type="date" value="'+esc(F.date)+'" oninput="F.date=this.value"></div>'+
+  '<div><label>Enregistré par</label><input value="'+esc(me.nom)+'" disabled></div></div>'+
+  '<label>Observations</label><textarea oninput="F.observations=this.value">'+esc(F.observations)+'</textarea>'+
+  '<label>Photo (choisissez-en plusieurs, puis touchez celle à garder)</label><input type="file" accept="image/*" multiple onchange="addPhotos(this.files)"><div class="thumbs" id="th"></div>'+
+  '<div class="err">'+esc(err)+'</div><p class="row"><button class="pr" id="sv" onclick="save()">Enregistrer</button><button onclick="go(\'list\')">Terminer</button></p></div>';
+}
+async function step1(){
+  let c=$("#fc").value;const n=$("#fcn").value.trim();
+  if(n){c=n;if(!centres.find(x=>x.nom===n)){try{await db.collection("centres").doc(slug(n)||"centre").set({nom:n})}catch(e){err="Impossible d’ajouter le centre.";render();return}}}
+  if(!c){err="Choisissez ou ajoutez un centre.";render();return}
+  F.centre=c;F.step=2;err="";render();
+}
+function onDesig(v){
+  F.designation=v;const box=$("#sug");
+  if(norm(v).trim().length<3){box.innerHTML="";return}
+  const pool=[...new Set([...DESIG,...items.map(i=>i.designation)])];
+  SUG=pool.filter(d=>norm(d).includes(norm(v).trim())).slice(0,8);
+  box.innerHTML=SUG.length?'<div class="sug">'+SUG.map((d,i)=>'<button onclick="pick('+i+')">'+esc(d)+'</button>').join("")+'</div>':"";
+}
+function pick(i){F.designation=SUG[i];$("#fd").value=SUG[i];$("#sug").innerHTML=""}
+function drawThumbs(){$("#th").innerHTML=F.photos.map((p,i)=>'<img class="'+(i===F.main?"sel":"")+'" src="'+p+'" onclick="F.main=\''+i+'\'*1;drawThumbs()">').join("")}
+function shrink(file){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,640/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL("image/jpeg",0.65))};im.onerror=rej;im.src=u})}
+async function addPhotos(files){
+  for(const f of files){try{F.photos.push(await shrink(f))}catch(e){}}
+  if(F.photos.length&&F.main>=F.photos.length)F.main=0;drawThumbs();
+}
+async function save(){
+  const q=parseInt(F.quantite,10);
+  if(!F.designation.trim()||!F.emplacement.trim()||!(q>=1)){err="Désignation, emplacement et quantité (≥ 1) sont obligatoires.";render();return}
+  $("#sv").disabled=true;
+  try{
+    const nid=Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+    await db.collection("materiel").doc(nid).set({centre:F.centre,type:F.type,designation:F.designation.trim(),emplacement:F.emplacement.trim(),responsable:F.responsable.trim()||(F.aff?((users.find(u=>u.id===F.aff)||{}).nom||''):''),quantite:q,etat:F.etat,observations:F.observations.trim(),dateAcquisition:F.date||"",photo:F.photos[F.main]||null,enregistrePar:me.nom,enregistreParId:me.id,creeLe:Date.now(),code:null,...affFields(F.aff)});
+    const au=users.find(u=>u.id===F.aff)||{};
+    logEv({id:nid,designation:F.designation.trim(),centre:F.centre,affecteNom:au.nom||'',affecteA:F.aff||''},'Création','Quantité '+q+(au.nom?' · affecté à '+au.nom:''));
+    F={...F,designation:"",quantite:1,observations:"",photos:[],main:0};err="";render();window.scrollTo(0,0);toast("Enregistré. Vous pouvez saisir le suivant.");
+  }catch(e){err="Enregistrement impossible : "+(e.message||e.code||"erreur");render()}
+}
+/* ======== Mise à jour v2 : contrôle interne, transferts, gel des inventaires ======== */
+async function logSys(action,detail){try{await db.collection('journal').add({item:'',designation:'(système)',centre:'',code:'',action,detail:detail||'',par:me?me.nom:'',parId:me?me.id:'',resp:'',respId:'',date:Date.now(),alerte:false})}catch(e){}}
+async function logEv(i,action,detail){
+  const alerte=action==='Suppression'||(action==='État'&&/→ bon$/.test(detail||'')&&me.role!=='admin')||(action==='Justification'&&/Absent|Endommagé/.test(detail||''));
+  try{await db.collection('journal').add({item:i.id||'',designation:i.designation||'',centre:i.centre||'',code:i.code||'',action,detail:detail||'',par:me.nom,parId:me.id,resp:i.affecteNom||i.responsable||'',respId:i.affecteA||'',date:Date.now(),alerte})}catch(e){}
+}
+function logLine(l){return `<div style='border-top:1px solid var(--bd);padding:8px 0'>${l.alerte?`<span class='chip'>⚠ À surveiller</span>`:''}<b>${esc(l.action)}</b> · ${esc(l.designation)}${l.code?' ('+esc(l.code)+')':''} ${l.centre?`<span class='chip'>${esc(l.centre)}</span>`:''}<div class='mut'>${esc(l.detail)}</div><div class='mut'>${fmtDT(l.date)} · par ${esc(l.par)}${l.resp?' · responsable : '+esc(l.resp):''}</div></div>`}
+function getLogs(){const q=norm(jq);return logs.filter(l=>(!jr||l.respId===jr)&&(!jal||l.alerte)&&(!q||norm([l.designation,l.code,l.action,l.detail,l.par,l.resp,l.centre].join(' ')).includes(q)))}
+function journalHtml(){
+  const all=getLogs(),L=all.slice(0,300);
+  let h=`<div class='card'><h2>Journal des changements</h2><div class='row'><div><label>Responsable</label><select onchange='jr=this.value;render()'><option value=''>Tous</option>${users.map(u=>`<option value='${esc(u.id)}' ${jr===u.id?'selected':''}>${esc(u.nom)}</option>`).join('')}</select></div><div><label>Recherche (puis Entrée)</label><input value='${esc(jq)}' onchange='jq=this.value;render()' placeholder='article, code, action…'></div></div><label style='display:flex;gap:8px;align-items:center'><input type='checkbox' style='width:auto' ${jal?'checked':''} onchange='jal=this.checked;render()'> Alertes seulement (suppressions, passages en bon état par un responsable, absents ou endommagés)</label><div class='row' style='margin-top:10px'><span class='mut'>${all.length} évènement(s)${all.length>300?' · 300 plus récents affichés':''}</span><button class='pr' onclick='exportJournal()'>⬇ Exporter en Excel</button></div></div>`;
+  h+=L.length?`<div class='card'>${L.map(logLine).join('')}</div>`:`<div class='card mut'>Aucun évènement.</div>`;
+  return h;
+}
+function exportJournal(){
+  saveXlsx(getLogs().map(l=>({'Date':fmtDT(l.date),'Action':l.action,'Détail':l.detail,'Alerte':l.alerte?'Oui':'','Centre ECK':l.centre,'Code':l.code,'Désignation':l.designation,'Responsable':l.resp,'Effectué par':l.par})),[20,16,40,8,16,14,28,20,20],'Journal','journal-'+today()+'.xlsx');
+}
+async function setCentre(){
+  let c=$('#fc').value;const n=$('#fcn').value.trim();
+  if(n){
+    if(me.role!=='admin'){err='Seuls les administrateurs peuvent créer un centre.';render();return}
+    c=n;
+    if(!centres.find(x=>x.nom===n)){try{await db.collection('centres').doc(slug(n)||'centre').set({nom:n,creePar:me.nom,creeLe:Date.now()});logSys('Centre créé',n)}catch(e){err='Impossible d’ajouter le centre.';render();return}}
+  }
+  if(!c){err='Choisissez ou ajoutez un centre.';render();return}
+  centre=c;flt.c='';err='';try{localStorage.setItem('eck_centre',c)}catch(e){}
+  view='list';render();
+}
+/* --- Modification du nom (1 h) --- */
+function renameUi(i){
+  if(me.role!=='admin')return '';
+  const left=3600000-(Date.now()-(i.creeLe||0));
+  if(left<=0)return '';
+  if(renId===i.id)return `<div class='row' style='margin-top:6px'><input id='rn' value='${esc(i.designation)}'><button class='pr' onclick='saveRename()'>Enregistrer</button><button onclick='stopRename()'>Annuler</button></div>`;
+  return `<div class='row' style='margin-top:6px'><button data-id='${esc(i.id)}' onclick='askRename(this.dataset.id)'>✏️ Modifier le nom (encore ${Math.ceil(left/60000)} min)</button></div>`;
+}
+function askRename(id){renId=id;render()}
+function stopRename(){renId='';render()}
+async function saveRename(){
+  const i=items.find(x=>x.id===renId);if(!i)return;
+  const nv=document.getElementById('rn').value.trim();
+  if(!nv){toast('Le nom ne peut pas être vide');return}
+  if(Date.now()-(i.creeLe||0)>3600000){renId='';render();toast('Délai d’une heure dépassé : modification impossible');return}
+  if(nv===i.designation){renId='';render();return}
+  try{await db.collection('materiel').doc(i.id).update({designation:nv});await logEv(i,'Renommage',i.designation+' → '+nv);renId='';toast('Nom modifié')}
+  catch(e){toast('Échec de la modification')}
+}
+/* --- Transferts --- */
+const TS={en_attente:'En attente',accepte:'Accepté',refuse:'Refusé',annule:'Annulé'};
+function tItem(t,nom,id){return {id:t.item,designation:t.designation,centre:t.centre,code:t.code,affecteNom:nom,affecteA:id}}
+function transferUi(i,k){
+  const p=trs.find(t=>t.item===i.id&&t.statut==='en_attente');
+  if(p){const j=TRL.push(p)-1;return `<div class='mut' style='margin-top:8px'>⏳ Transfert en attente vers <b>${esc(p.aNom)}</b> depuis le ${fmt(p.creeLe)}. L’article reste sous la responsabilité de ${esc(p.deNom)} jusqu’à l’acceptation.</div><div class='row'><button onclick='cancelTr(${j})'>Annuler le transfert</button></div>`}
+  if(trFor===i.id)return `<div class='row' style='margin-top:8px'><select id='tt${k}'><option value=''>Transférer à…</option>${users.filter(u=>u.id!==i.affecteA).map(u=>`<option value='${esc(u.id)}'>${esc(u.nom)}</option>`).join('')}</select><input id='tn${k}' placeholder='Motif (facultatif)'><button class='pr' onclick='createTr(${k})'>Envoyer</button><button onclick='closeTr()'>Annuler</button></div>`;
+  return `<div class='row' style='margin-top:8px'><button onclick='openTr(${k})'>Transférer à un autre responsable</button></div>`;
+}
+function openTr(k){const i=AFFL[k];if(i){trFor=i.id;render()}}
+function closeTr(){trFor='';render()}
+async function createTr(k){
+  const i=AFFL[k];if(!i)return;
+  const to=document.getElementById('tt'+k).value,note=document.getElementById('tn'+k).value.trim();
+  const u=users.find(x=>x.id===to);
+  if(!u){toast('Choisissez le destinataire');return}
+  if(trs.find(t=>t.item===i.id&&t.statut==='en_attente')){toast('Un transfert est déjà en attente pour cet article');return}
+  const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  try{
+    await db.collection('transferts').doc(id).set({item:i.id,designation:i.designation,code:i.code||'',centre:i.centre,deId:i.affecteA||'',deNom:i.affecteNom||'',aId:u.id,aNom:u.nom,par:me.nom,parId:me.id,note,statut:'en_attente',creeLe:Date.now()});
+    await logEv(i,'Transfert demandé',(i.affecteNom||'—')+' → '+u.nom+(note?' — '+note:''));
+    trFor='';toast('Transfert envoyé : en attente d’acceptation');
+  }catch(e){toast('Échec de l’envoi')}
+}
+async function acceptTr(j){
+  const t=TRL[j];if(!t||t.statut!=='en_attente')return;
+  const it=items.find(x=>x.id===t.item);
+  try{
+    if(!it||it.affecteA!==t.deId){await db.collection('transferts').doc(t.id).update({statut:'annule',repLe:Date.now(),repPar:'système',motif:'Article réaffecté ou supprimé entre-temps'});toast('Transfert invalide : l’article a changé de responsable');return}
+    await db.collection('materiel').doc(it.id).update({affecteA:me.id,affecteNom:me.nom,affecteLe:Date.now(),affecteParId:me.id,responsable:me.nom,historique:(it.historique||[]).concat([{a:me.nom,date:Date.now(),par:t.deNom+' (transfert accepté)'}])});
+    await db.collection('transferts').doc(t.id).update({statut:'accepte',repLe:Date.now(),repPar:me.nom});
+    await logEv({...it,affecteNom:me.nom,affecteA:me.id},'Transfert accepté',t.deNom+' → '+me.nom);
+    toast('Transfert accepté : l’article est maintenant sous votre responsabilité');
+  }catch(e){toast('Échec de l’acceptation')}
+}
+async function refuseTr(j){
+  const t=TRL[j];if(!t||t.statut!=='en_attente')return;
+  try{await db.collection('transferts').doc(t.id).update({statut:'refuse',repLe:Date.now(),repPar:me.nom});await logEv(tItem(t,t.deNom,t.deId),'Transfert refusé',t.deNom+' → '+me.nom+' refusé');toast('Transfert refusé')}
+  catch(e){toast('Échec')}
+}
+async function cancelTr(j){
+  const t=TRL[j];if(!t||t.statut!=='en_attente')return;
+  try{await db.collection('transferts').doc(t.id).update({statut:'annule',repLe:Date.now(),repPar:me.nom,motif:'Annulé par '+me.nom});await logEv(tItem(t,t.deNom,t.deId),'Transfert annulé',t.deNom+' → '+t.aNom+' annulé');toast('Transfert annulé')}
+  catch(e){toast('Échec')}
+}
+function incomingTr(who){
+  if(who!==me.id)return '';
+  const P=trs.filter(t=>t.statut==='en_attente'&&t.aId===me.id);
+  const H=trs.filter(t=>t.deId===me.id||t.aId===me.id);
+  let h='';
+  if(P.length)h+=`<div class='card'><h2>Transferts à accepter (${P.length})</h2>${P.map(t=>{const j=TRL.push(t)-1;return `<div style='border-top:1px solid var(--bd);padding:8px 0'><b>${esc(t.designation)}</b>${t.code?` <span class='chip'>${esc(t.code)}</span>`:''} <span class='chip'>${esc(t.centre)}</span><div class='mut'>De ${esc(t.deNom)} · demandé le ${fmt(t.creeLe)}${t.note?' · '+esc(t.note):''}</div><div class='row'><button class='pr' onclick='acceptTr(${j})'>Accepter</button><button class='dg' onclick='refuseTr(${j})'>Refuser</button></div></div>`}).join('')}</div>`;
+  if(H.length)h+=`<details class='card mut'><summary>Mes transferts (${H.length})</summary>${H.map(t=>`<div style='border-top:1px solid var(--bd);padding:6px 0'>${esc(t.designation)} : ${esc(t.deNom)} → ${esc(t.aNom)} · ${TS[t.statut]||esc(t.statut)} · ${fmt(t.creeLe)}</div>`).join('')}</details>`;
+  return h;
+}
+function getTr(){return trs.filter(t=>(!tfl||t.statut===tfl)&&(!trU||t.deId===trU||t.aId===trU))}
+function transHtml(){
+  const L=getTr(),cnt=s=>trs.filter(t=>t.statut===s).length;
+  let h=`<div class='card'><h2>Transferts de matériel</h2><p class='mut'>En attente : ${cnt('en_attente')} · Acceptés : ${cnt('accepte')} · Refusés : ${cnt('refuse')} · Annulés : ${cnt('annule')}</p><div class='row'><div><label>Statut</label><select onchange='tfl=this.value;render()'><option value=''>Tous</option>${Object.keys(TS).map(s=>`<option value='${s}' ${tfl===s?'selected':''}>${TS[s]}</option>`).join('')}</select></div><div><label>Responsable (expéditeur ou destinataire)</label><select onchange='trU=this.value;render()'><option value=''>Tous</option>${users.map(u=>`<option value='${esc(u.id)}' ${trU===u.id?'selected':''}>${esc(u.nom)}</option>`).join('')}</select></div></div><div class='row' style='margin-top:10px'><span class='mut'>${L.length} transfert(s)</span><button class='pr' onclick='exportTr()'>⬇ Exporter en Excel</button></div></div>`;
+  h+=L.length?`<div class='card'>${L.map(t=>`<div style='border-top:1px solid var(--bd);padding:8px 0'><b>${esc(t.designation)}</b>${t.code?` <span class='chip'>${esc(t.code)}</span>`:''} <span class='chip'>${esc(t.centre)}</span> <span class='chip'>${TS[t.statut]||esc(t.statut)}</span><div class='mut'>${esc(t.deNom)} → ${esc(t.aNom)} · demandé le ${fmt(t.creeLe)} par ${esc(t.par)}${t.note?' · '+esc(t.note):''}</div>${t.repLe?`<div class='mut'>Réponse le ${fmt(t.repLe)}${t.repPar?' par '+esc(t.repPar):''}${t.motif?' · '+esc(t.motif):''}</div>`:''}</div>`).join('')}</div>`:`<div class='card mut'>Aucun transfert.</div>`;
+  return h;
+}
+function exportTr(){
+  saveXlsx(getTr().map(t=>({'Date de la demande':fmtDT(t.creeLe),'Article':t.designation,'Code':t.code||'','Centre ECK':t.centre,'De':t.deNom,'À':t.aNom,'Statut':TS[t.statut]||t.statut,'Demandé par':t.par,'Note':t.note||'','Date de réponse':t.repLe?fmtDT(t.repLe):'','Répondu par':t.repPar||'','Motif':t.motif||''})),[20,28,14,16,20,20,12,20,26,20,20,30],'Transferts','transferts-'+today()+'.xlsx');
+}
+/* --- Inventaires figés --- */
+function invRows(v){
+  if(v.statut==='clos'){const fr=ctrls.filter(c=>c.inv===v.id&&c.fige);if(fr.length)return fr.map(c=>({i:{...c.fige,id:c.item},c}))}
+  return items.filter(i=>inScope(v,i)).map(i=>({i,c:ctrl(v.id,i.id)||{}}));
+}
+function invStats(v){const R=invRows(v);return {n:R.length,nj:R.filter(r=>r.c.just).length,nv:R.filter(r=>r.c.verif).length}}
+function ecart(c){return !!(c.just&&c.verif&&c.just.statut!==c.verif.statut)}
+function invHtml(){
+  const v=invSel&&invs.find(x=>x.id===invSel);
+  if(v)return invDetail(v);
+  const o=openInv(),d=new Date();
+  let h=`<div class='card'><h2>Inventaires</h2><p class='mut'>Un inventaire est une campagne de vérification (par exemple chaque trimestre) : les responsables justifient leur matériel, l’équipe de patrimoine le contrôle article par article, puis l’inventaire est clôturé. À la clôture, il est figé : son contenu ne change plus, quelles que soient les modifications ultérieures.</p>`;
+  if(o)h+=`<p>Un inventaire est en cours : <b>${esc(o.nom)}</b>. Clôturez-le avant d’en ouvrir un nouveau.</p>`;
+  else h+=`<h3 style='margin:12px 0 0'>Ouvrir un nouvel inventaire</h3><label>Nom</label><input id='inom' value='Inventaire T${Math.floor(d.getMonth()/3)+1} ${d.getFullYear()}'><div class='grid2'><div><label>Périmètre</label><select id='ic'><option value=''>Tous les centres</option>${centres.map(c=>`<option value='${esc(c.nom)}'>${esc(c.nom)}</option>`).join('')}</select></div><div><label>Échéance (facultatif)</label><input id='ifin' type='date'></div></div><label style='display:flex;gap:8px;align-items:center'><input id='isep' type='checkbox' style='width:auto' checked> Séparation des tâches : l’administrateur qui a enregistré ou affecté un article ne peut pas le vérifier (à décocher pour un test avec un seul administrateur)</label><p><button class='pr' onclick='createInv()'>Ouvrir l’inventaire</button></p>`;
+  h+=`</div>`;
+  invs.forEach((x,k)=>{const s=invStats(x);h+=`<div class='card'><div class='row'><div><b>${esc(x.nom)}</b> <span class='chip'>${x.statut==='ouvert'?'En cours':'Clôturé'}</span><div class='mut'>${x.centre?esc(x.centre):'Tous les centres'}${x.fin?' · échéance '+fmt(x.fin):''} · ${fmt(x.creeLe)}</div><div class='mut'>Vérifiés ${s.nv}/${s.n} · Justifiés ${s.nj}/${s.n}</div></div><button onclick='selInv(${k})'>Voir</button></div></div>`});
+  if(!invs.length)h+=`<div class='card mut'>Aucun inventaire pour l’instant.</div>`;
+  return h;
+}
+async function createInv(){
+  const nom=document.getElementById('inom').value.trim(),c=document.getElementById('ic').value,fin=document.getElementById('ifin').value,sep=document.getElementById('isep').checked;
+  if(!nom){toast('Donnez un nom à l’inventaire');return}
+  if(openInv()){toast('Un inventaire est déjà ouvert');return}
+  const id='i'+Date.now().toString(36);
+  try{await db.collection('inventaires').doc(id).set({nom,centre:c,fin:fin||'',statut:'ouvert',separation:sep,creePar:me.nom,creeLe:Date.now()});logSys('Inventaire ouvert',nom+(c?' · '+c:' · tous les centres'));invSel=id;render()}
+  catch(e){toast('Création impossible')}
+}
+async function closeInv(){
+  const v=invs.find(x=>x.id===invSel);if(!v||v.statut!=='ouvert'||busy)return;
+  if(armed!=='close'){armed='close';render();return}
+  armed=null;busy=true;render();
+  const L=items.filter(i=>inScope(v,i));
+  try{
+    for(const i of L){await saveCtrl(v,i,{fige:{designation:i.designation,code:i.code||'',centre:i.centre,emplacement:i.emplacement||'',quantite:i.quantite,etat:i.etat,type:i.type,affecteNom:i.affecteNom||i.responsable||'',affecteA:i.affecteA||''}})}
+    await db.collection('inventaires').doc(v.id).update({statut:'clos',clos:Date.now(),closPar:me.nom,total:L.length});
+    logSys('Inventaire clôturé',v.nom+' : '+L.length+' article(s) figés');
+    toast('Inventaire clôturé et figé');
+  }catch(e){toast('Échec du gel : relancez la clôture')}
+  busy=false;render();
+}
+function invDetail(v){
+  const open=v.statut==='ouvert',s=invStats(v),R=invRows(v);
+  const frozen=!open&&ctrls.some(c=>c.inv===v.id&&c.fige);
+  AFFL=[];
+  let L=R.slice().sort((a,b)=>((a.i.affecteNom||a.i.responsable||'zzz')+a.i.designation).localeCompare((b.i.affecteNom||b.i.responsable||'zzz')+b.i.designation));
+  if(ionly)L=L.filter(r=>!r.c.verif);
+  let h=`<div class='card'><div class='row'><button onclick='backInv()'>← Retour</button><h2 style='margin:0'>${esc(v.nom)} <span class='chip'>${open?'En cours':(frozen?'Clôturé · figé':'Clôturé')}</span></h2></div><p class='mut'>${v.centre?esc(v.centre):'Tous les centres'}${v.fin?' · échéance '+fmt(v.fin):''} · ouvert par ${esc(v.creePar)} le ${fmt(v.creeLe)}${v.clos?' · clôturé le '+fmt(v.clos)+(v.closPar?' par '+esc(v.closPar):''):''}${v.separation?' · séparation des tâches active':''}</p><p>Vérifiés par l’équipe : <b>${s.nv}/${s.n}</b> · Justifiés par les responsables : <b>${s.nj}/${s.n}</b></p><div class='row'><button class='pr' onclick='exportInv()'>⬇ Rapport Excel</button>${open?`<button class='dg' ${busy?'disabled':''} onclick='closeInv()'>${busy?'Gel en cours…':(armed==='close'?'Confirmer la clôture (irréversible) ?':'Clôturer et figer l’inventaire')}</button>`:''}</div><label style='display:flex;gap:8px;align-items:center'><input type='checkbox' style='width:auto' ${ionly?'checked':''} onchange='ionly=this.checked;render()'> Seulement les articles non vérifiés par l’équipe</label></div>`;
+  L.forEach(r=>{
+    const i=r.i,c=r.c,k=AFFL.push(i)-1;
+    h+=`<div class='card'><b>${esc(i.designation)}</b> × ${esc(i.quantite)}${i.code?` <span class='chip'>${esc(i.code)}</span>`:''}${ecart(c)?` <span class='chip'>⚠ Écart</span>`:''}<div class='mut'>${esc(i.centre)} · ${esc(i.emplacement)} · Responsable : ${esc(i.affecteNom||i.responsable||'—')} · ${open?'État actuel':'État au gel'} : ${i.etat==='bon'?'bon':'pas bon'}</div><div class='mut'>Justification : ${c.just?LST[c.just.statut]+' · '+esc(c.just.par)+' le '+fmt(c.just.date)+(c.just.commentaire?' · '+esc(c.just.commentaire):''):'aucune'}</div><div class='mut'>Vérification : ${c.verif?LST[c.verif.statut]+' / '+esc(c.verif.etat)+' · '+esc(c.verif.par)+' le '+fmt(c.verif.date)+(c.verif.commentaire?' · '+esc(c.verif.commentaire):''):'non vérifié'}</div>`;
+    if(open)h+=`<div class='row' style='margin-top:6px'><select id='ivs${k}'><option value='present'>Présent</option><option value='absent'>Absent</option><option value='endommage'>Endommagé</option></select><select id='ive${k}'><option value='bon' ${i.etat==='bon'?'selected':''}>État : bon</option><option value='pas bon' ${i.etat!=='bon'?'selected':''}>État : pas bon</option></select><input id='ivc${k}' placeholder='Commentaire'><button class='pr' onclick='invVerif(${k})'>Valider</button></div>`;
+    h+=`</div>`;
+  });
+  if(!L.length)h+=`<div class='card mut'>Aucun article à afficher.</div>`;
+  return h;
+}
+async function invVerif(k){
+  const i=AFFL[k],v=invs.find(x=>x.id===invSel);if(!i||!v||v.statut!=='ouvert')return;
+  const lastPar=((i.historique||[]).slice(-1)[0]||{}).par;
+  if(v.separation===true&&(i.enregistreParId===me.id||i.affecteParId===me.id||(!i.affecteParId&&lastPar===me.nom))){toast('Séparation des tâches : un autre administrateur doit vérifier cet article');return}
+  const st=document.getElementById('ivs'+k).value,et=document.getElementById('ive'+k).value,c=document.getElementById('ivc'+k).value.trim();
+  if((st!=='present'||et!=='bon')&&!c){toast('Précisez un commentaire');return}
+  try{
+    await saveCtrl(v,i,{verif:{statut:st,etat:et,commentaire:c,par:me.nom,date:Date.now()}});
+    if(et!==i.etat)await db.collection('materiel').doc(i.id).update({etat:et});
+    await logEv(i,'Vérification',v.nom+' : '+LST[st]+' · état '+et+(c?' — '+c:''));
+    toast('Vérification enregistrée');
+  }catch(e){toast('Échec de l’enregistrement')}
+}
+function exportInv(){
+  const v=invs.find(x=>x.id===invSel);if(!v)return;
+  const rows=invRows(v).map(({i,c})=>{const ve=c.verif,ju=c.just;
+    return {'Centre ECK':i.centre,'Code':i.code||'','Désignation':i.designation,'Emplacement':i.emplacement||'','Responsable':i.affecteNom||i.responsable||'','Quantité':i.quantite,'État enregistré':i.etat==='bon'?'bon':'pas bon','Justification responsable':ju?LST[ju.statut]:'','Commentaire responsable':ju?ju.commentaire:'','Date justification':ju?fmt(ju.date):'','Vérification équipe':ve?LST[ve.statut]:'','État constaté':ve?ve.etat:'','Commentaire équipe':ve?ve.commentaire:'','Vérifié par':ve?ve.par:'','Date vérification':ve?fmt(ve.date):'','Écart justification/vérification':ecart(c)?'Oui':'','Résultat':!ve?'Non vérifié':(ve.statut!=='present'||ve.etat!=='bon'?'Anomalie':'Conforme')}});
+  saveXlsx(rows,[16,14,28,22,20,10,14,16,26,14,16,12,26,18,14,14,14],'Inventaire','inventaire-'+slug(v.nom)+'-'+today()+'.xlsx');
+}
+</script>
+</body>
+</html>
