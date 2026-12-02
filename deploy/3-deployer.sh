@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Première installation et mises à jour de l'application.
 #   sudo -u eck bash deploy/3-deployer.sh [url-du-depot-git] [branche]
-# Lancé depuis n'importe où ; l'application est dans /var/www/eck.
+# Lancé depuis n'importe où ; l'application est dans /var/www/eck-patrimoine.
 set -euo pipefail
 umask 0002
 
-APP=/var/www/eck
+APP=/var/www/eck-patrimoine
 DEPOT="${1:-}"
 BRANCHE="${2:-main}"
 
@@ -49,7 +49,7 @@ chgrp -R nginx storage bootstrap/cache 2>/dev/null || true
 chmod -R ug+rwX storage bootstrap/cache 2>/dev/null || true
 find storage bootstrap/cache -type d -user "$(id -un)" -exec chmod g+s {} + 2>/dev/null || true
 chgrp nginx .env && chmod 640 .env
-sudo /usr/sbin/restorecon -R /var/www/eck/storage /var/www/eck/bootstrap/cache
+sudo /usr/sbin/restorecon -R /var/www/eck-patrimoine/storage /var/www/eck-patrimoine/bootstrap/cache
 
 php artisan up
 sudo /usr/bin/systemctl reload php-fpm

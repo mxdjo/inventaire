@@ -22,7 +22,7 @@ Le script installe les paquets et configure :
 - firewalld : HTTP et HTTPS ouverts ;
 - SELinux : accès à la base, dossiers `storage` et `bootstrap/cache` en écriture ;
 - l'utilisateur de déploiement `eck`, avec des droits sudo limités ;
-- les dossiers `/var/www/eck` et `/var/backups/eck` ;
+- les dossiers `/var/www/eck-patrimoine` et `/var/backups/eck` ;
 - le timer systemd du planificateur.
 
 ## 2. Créer la base et les rôles (une fois)
@@ -42,7 +42,7 @@ Le script crée deux rôles :
 
 ```bash
 sudo -u eck bash /tmp/eck/deploy/3-deployer.sh <url-du-depot> main
-sudo -u eck nano /var/www/eck/.env
+sudo -u eck nano /var/www/eck-patrimoine/.env
 ```
 
 Dans `.env`, renseignez :
@@ -54,8 +54,8 @@ Dans `.env`, renseignez :
 Relancez ensuite le script :
 
 ```bash
-sudo -u eck bash /var/www/eck/deploy/3-deployer.sh
-cd /var/www/eck && sudo -u nginx php artisan eck:creer-admin   # premier administrateur
+sudo -u eck bash /var/www/eck-patrimoine/deploy/3-deployer.sh
+cd /var/www/eck-patrimoine && sudo -u nginx php artisan eck:creer-admin   # premier administrateur
 ```
 
 ## 4. Nom de domaine et HTTPS
@@ -73,7 +73,7 @@ Le renouvellement du certificat est automatique (timer `certbot-renew`).
 ## Mises à jour
 
 ```bash
-sudo -u eck bash /var/www/eck/deploy/3-deployer.sh
+sudo -u eck bash /var/www/eck-patrimoine/deploy/3-deployer.sh
 ```
 
 Le script exécute, dans l'ordre :
@@ -105,7 +105,7 @@ Le planificateur tourne chaque minute (`eck-planificateur.timer`) et lance :
 Vérifier l'état des sauvegardes :
 
 ```bash
-cd /var/www/eck
+cd /var/www/eck-patrimoine
 sudo -u nginx php artisan backup:list
 sudo -u nginx php artisan eck:tester-sauvegarde     # test complet immédiat
 ```
@@ -113,7 +113,7 @@ sudo -u nginx php artisan eck:tester-sauvegarde     # test complet immédiat
 ## Restauration
 
 ```bash
-cd /var/www/eck
+cd /var/www/eck-patrimoine
 # 1. Restaurer dans une base séparée pour vérifier (sans toucher à la production) :
 sudo -u nginx php artisan eck:restaurer /var/backups/eck/inventaire-eck/<date>.zip --base=eck_verif
 
@@ -128,7 +128,7 @@ Après une restauration en production, relancez `3-deployer.sh` : le schéma est
 
 ## Journaux
 
-- Application : `/var/www/eck/storage/logs/laravel-AAAA-MM-JJ.log` (30 jours).
+- Application : `/var/www/eck-patrimoine/storage/logs/laravel-AAAA-MM-JJ.log` (30 jours).
 - Nginx : `/var/log/nginx/`.
 - PHP-FPM : `/var/log/php-fpm/`.
 - Planificateur : `journalctl -u eck-planificateur`.

@@ -79,22 +79,22 @@ firewall-cmd --reload
 
 echo "==> Utilisateur de déploiement et dossiers"
 id eck >/dev/null 2>&1 || useradd --system --create-home --shell /bin/bash --groups nginx eck
-mkdir -p /var/www/eck /var/backups/eck
-chown eck:nginx /var/www/eck
+mkdir -p /var/www/eck-patrimoine /var/backups/eck
+chown eck:nginx /var/www/eck-patrimoine
 chown nginx:nginx /var/backups/eck
 chmod 750 /var/backups/eck
 
 echo "==> Droits sudo limités pour le déploiement"
 cat > /etc/sudoers.d/eck <<'SUDO'
-eck ALL=(root) NOPASSWD: /usr/sbin/restorecon -R /var/www/eck/storage /var/www/eck/bootstrap/cache, /usr/bin/systemctl reload php-fpm, /usr/bin/systemctl enable --now eck-planificateur.timer
+eck ALL=(root) NOPASSWD: /usr/sbin/restorecon -R /var/www/eck-patrimoine/storage /var/www/eck-patrimoine/bootstrap/cache, /usr/bin/systemctl reload php-fpm, /usr/bin/systemctl enable --now eck-planificateur.timer
 SUDO
 chmod 440 /etc/sudoers.d/eck
 visudo -cf /etc/sudoers.d/eck
 
 echo "==> SELinux"
 setsebool -P httpd_can_network_connect_db 1
-semanage fcontext -a -t httpd_sys_rw_content_t "/var/www/eck/storage(/.*)?" 2>/dev/null || semanage fcontext -m -t httpd_sys_rw_content_t "/var/www/eck/storage(/.*)?"
-semanage fcontext -a -t httpd_sys_rw_content_t "/var/www/eck/bootstrap/cache(/.*)?" 2>/dev/null || semanage fcontext -m -t httpd_sys_rw_content_t "/var/www/eck/bootstrap/cache(/.*)?"
+semanage fcontext -a -t httpd_sys_rw_content_t "/var/www/eck-patrimoine/storage(/.*)?" 2>/dev/null || semanage fcontext -m -t httpd_sys_rw_content_t "/var/www/eck-patrimoine/storage(/.*)?"
+semanage fcontext -a -t httpd_sys_rw_content_t "/var/www/eck-patrimoine/bootstrap/cache(/.*)?" 2>/dev/null || semanage fcontext -m -t httpd_sys_rw_content_t "/var/www/eck-patrimoine/bootstrap/cache(/.*)?"
 
 echo "==> Planificateur (sauvegardes) : timer systemd"
 cp "$(dirname "$0")/systemd/eck-planificateur.service" "$(dirname "$0")/systemd/eck-planificateur.timer" /etc/systemd/system/

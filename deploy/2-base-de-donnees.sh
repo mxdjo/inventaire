@@ -12,6 +12,6 @@ sudo -u postgres psql -v ON_ERROR_STOP=1 \
   -v owner_mdp="$OWNER" -v app_mdp="$APP" \
   -f "$(dirname "$0")/sql/01-roles.sql"
 
-echo "Rôles et base « eck » créés. Reportez ces mots de passe dans /var/www/eck/.env :"
+echo "Rôles et base « eck » créés. Reportez ces mots de passe dans /var/www/eck-patrimoine/.env :"
 echo "  DB_USERNAME=eck_app        DB_PASSWORD=<mot de passe eck_app>"
 echo "  DB_OWNER_USERNAME=eck_owner DB_OWNER_PASSWORD=<mot de passe eck_owner>"
