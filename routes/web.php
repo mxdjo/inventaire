@@ -3,6 +3,7 @@
 use App\Http\Controllers\ExportController;
 use App\Http\Controllers\MotDePasseController;
 use App\Http\Controllers\PhotoController;
+use App\Livewire\Accueil\TableauDeBord;
 use App\Livewire\Affectations\Index as Affectations;
 use App\Livewire\Centres\Choix as ChoixCentre;
 use App\Livewire\Codes\Index as Codes;
@@ -25,10 +26,7 @@ Route::post('/login', [AuthenticatedSessionController::class, 'store'])->middlew
 Route::post('/logout', [AuthenticatedSessionController::class, 'destroy'])->middleware('auth')->name('logout');
 
 Route::middleware('auth')->group(function () {
-    // Accueil : liste du matériel pour un administrateur, « Mon matériel » pour un responsable.
-    Route::get('/', fn () => redirect()->route(
-        auth()->user()->estAdmin() || ! Route::has('mon-materiel') ? 'materiels.index' : 'mon-materiel'
-    ))->name('accueil');
+    Route::get('/', TableauDeBord::class)->name('accueil');
 
     Route::view('/mot-de-passe', 'compte.mot-de-passe')->name('mot-de-passe.edit');
     Route::put('/mot-de-passe', [MotDePasseController::class, 'update'])->middleware('throttle:10,1')->name('mot-de-passe.update');

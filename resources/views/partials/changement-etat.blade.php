@@ -7,6 +7,8 @@
         </button>
         <button class="btn" wire:click="annulerConfirmation">Annuler</button>
     @else
-        <button class="btn" wire:click="demanderConfirmation('etat{{ $m->id }}')">{{ $bon ? 'Signaler : pas bon' : 'Marquer : bon état' }}</button>
+        <button class="btn" wire:click="demanderConfirmation('etat{{ $m->id }}')">
+            <x-icone :nom="$bon ? 'alerte' : 'ok'" classe="size-4" /> {{ $bon ? 'Signaler : pas bon' : 'Marquer : bon état' }}
+        </button>
     @endif
 @endcan

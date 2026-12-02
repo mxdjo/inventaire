@@ -54,6 +54,10 @@ class Index extends Component
 
         return [
             'inventaireEnCours' => $inventaire,
+            // Lignes de l'inventaire en cours, pour afficher ce qui est déjà justifié.
+            'lignesEnCours' => $inventaire
+                ? InventaireLigne::where('inventaire_id', $inventaire->id)->whereIn('materiel_id', $materiels->pluck('id'))->get()->keyBy('materiel_id')
+                : collect(),
             // Dernière justification de chaque article (tous inventaires confondus).
             'dernieresJustifications' => $lignes->unique('materiel_id')->keyBy('materiel_id'),
             'constats' => StatutConstat::cases(),

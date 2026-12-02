@@ -18,33 +18,61 @@
     --color-doux: var(--soft);
 }
 
+/*
+ * Jetons de couleur. Pour appliquer la charte ECK, il suffit de modifier
+ * --pr (couleur principale), --pr-fonce et --accent ci-dessous.
+ */
 :root {
-    --bg: #f4f6f9; --card: #fff; --tx: #1c2430; --mut: #667085; --bd: #dde1e8;
-    --pr: #1d6fb8; --prt: #fff; --ok: #1a7f4b; --ko: #b42318; --soft: #eaf2fa;
+    --bg: #f5f7fa; --card: #ffffff; --tx: #18212f; --mut: #5f6b7a; --bd: #e2e6ec; --bd-fort: #cfd5de;
+    --pr: #1d6fb8; --pr-fonce: #155a96; --prt: #ffffff; --soft: #eaf2fa; --accent: #f2a81d;
+    --ok: #18794e; --ok-doux: #e6f4ec; --ko: #b42318; --ko-doux: #fdecea; --warn: #9a6700; --warn-doux: #fff6dd;
     color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #12161c; --card: #1b222b; --tx: #e8ecf1; --mut: #9aa6b5; --bd: #2c3642;
-        --pr: #4a9be0; --prt: #0b1118; --ok: #4cc38a; --ko: #f97066; --soft: #1e2a38;
+        --bg: #10151c; --card: #19202a; --tx: #e8ecf1; --mut: #9aa6b5; --bd: #2a3440; --bd-fort: #3a4654;
+        --pr: #4a9be0; --pr-fonce: #2f80c7; --prt: #0b1118; --soft: #1c2938; --accent: #f5b942;
+        --ok: #4cc38a; --ok-doux: #12301f; --ko: #f97066; --ko-doux: #3a1714; --warn: #f5c451; --warn-doux: #33290c;
         color-scheme: dark;
     }
 }
 
+@theme inline {
+    --color-bordure-fort: var(--bd-fort);
+    --color-primaire-fonce: var(--pr-fonce);
+    --color-accent: var(--accent);
+    --color-ok-doux: var(--ok-doux);
+    --color-ko-doux: var(--ko-doux);
+    --color-warn: var(--warn);
+    --color-warn-doux: var(--warn-doux);
+}
+
 @layer base {
-    body { @apply bg-fond text-texte antialiased; font-size: 16px; line-height: 1.45; }
-    label { @apply block text-sm text-discret mt-3 mb-1; }
-    input:not([type=checkbox]):not([type=radio]), select, textarea {
-        @apply w-full rounded-lg border border-bordure bg-fond px-3 py-2.5 text-texte;
+    body { @apply bg-fond text-texte antialiased; font-size: 16px; line-height: 1.5; }
+    h1, h2, h3 { @apply tracking-tight; }
+    label { @apply block text-sm font-medium text-discret mt-3 mb-1; }
+    input:not([type=checkbox]):not([type=radio]):not([type=file]), select, textarea {
+        @apply w-full rounded-lg border border-bordure-fort bg-carte px-3 py-2.5 text-texte shadow-xs transition;
     }
-    input:focus, select:focus, textarea:focus { @apply outline-2 outline-primaire; }
+    input[type=file] { @apply w-full text-sm text-discret file:mr-3 file:rounded-lg file:border-0 file:bg-doux file:px-3 file:py-2 file:font-medium file:text-primaire; }
+    input[type=checkbox] { @apply size-4 accent-[var(--pr)]; }
+    input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible, a:focus-visible {
+        @apply outline-2 outline-offset-2 outline-primaire;
+    }
+    :disabled { @apply cursor-not-allowed; }
 }
 
 /* Composants : déclarés en @utility pour pouvoir être combinés avec @apply (Tailwind 4). */
-@utility carte { @apply bg-carte border border-bordure rounded-xl p-4 mb-3; }
-@utility btn { @apply inline-flex items-center justify-center gap-1 rounded-lg border border-bordure bg-carte px-3.5 py-2.5 text-texte cursor-pointer disabled:opacity-50; }
-@utility btn-primaire { @apply btn bg-primaire text-sur-primaire border-primaire font-semibold; }
-@utility btn-danger { @apply btn text-ko; }
-@utility puce { @apply inline-block rounded-full bg-doux px-2.5 py-0.5 text-sm mr-1.5; }
-@utility erreur { @apply text-ko text-sm mt-2; }
+@utility carte { @apply bg-carte border border-bordure rounded-xl p-4 mb-3 shadow-xs; }
+@utility btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-bordure-fort bg-carte px-3.5 py-2 text-sm font-medium text-texte cursor-pointer transition hover:bg-doux disabled:opacity-50; }
+@utility btn-primaire { @apply btn bg-primaire text-sur-primaire border-primaire font-semibold hover:bg-primaire-fonce hover:border-primaire-fonce; }
+@utility btn-danger { @apply btn text-ko hover:bg-ko-doux hover:border-ko; }
+@utility btn-discret { @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-discret transition hover:bg-doux hover:text-texte; }
+@utility puce { @apply inline-flex items-center gap-1 rounded-full bg-doux px-2.5 py-0.5 text-xs font-medium mr-1.5; }
+@utility badge-ok { @apply puce bg-ok-doux text-ok; }
+@utility badge-ko { @apply puce bg-ko-doux text-ko; }
+@utility badge-warn { @apply puce bg-warn-doux text-warn; }
+@utility erreur { @apply text-ko text-sm mt-1.5; }
 @utility discret { @apply text-discret text-sm; }
+@utility titre-page { @apply text-xl font-semibold; }
+@utility titre-section { @apply text-base font-semibold; }

@@ -38,6 +38,9 @@ class ExportController extends Controller
             'centre' => (string) $request->query('centre', '*'),
             'type' => (string) $request->query('type', ''),
             'q' => (string) $request->query('q', ''),
+            'etat' => (string) $request->query('etat', ''),
+            'sans_responsable' => $request->boolean('sans_responsable'),
+            'tri' => (string) $request->query('tri', 'recent'),
         ];
         $user = $request->user();
 

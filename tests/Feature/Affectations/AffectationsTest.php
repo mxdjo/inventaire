@@ -96,7 +96,7 @@ test('Mon matériel : impossible d’agir sur l’article d’un autre en forgea
     expect($autre->fresh()->etat->value)->toBe('bon');
 });
 
-test('l’accueil d’un responsable est « Mon matériel »', function () {
-    $this->actingAs(responsable())->get('/')->assertRedirect('/mon-materiel');
-    $this->actingAs(admin())->get('/')->assertRedirect('/materiels');
+test('l’accueil affiche un tableau de bord adapté au rôle', function () {
+    $this->actingAs(responsable())->get('/')->assertOk()->assertSee('Mes articles');
+    $this->actingAs(admin())->get('/')->assertOk()->assertSee('Inventaire en cours');
 });

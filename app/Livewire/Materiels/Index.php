@@ -5,6 +5,7 @@ namespace App\Livewire\Materiels;
 use App\Enums\TypeMateriel;
 use App\Models\Centre;
 use App\Models\Materiel;
+use App\Models\User;
 use App\Support\CentreDeTravail;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
@@ -28,6 +29,22 @@ class Index extends Component
     #[Url(as: 'q')]
     public string $q = '';
 
+    #[Url(as: 'etat')]
+    public string $etat = '';
+
+    #[Url(as: 'sans_responsable')]
+    public bool $sansResponsable = false;
+
+    /** Colonne de tri : recent, designation, code, emplacement, responsable. */
+    #[Url(as: 'tri')]
+    public string $tri = 'recent';
+
+    public function trier(string $colonne): void
+    {
+        $this->tri = $this->tri === $colonne ? 'recent' : $colonne;
+        $this->resetPage();
+    }
+
     public function updated(): void
     {
         $this->resetPage();
@@ -36,7 +53,7 @@ class Index extends Component
     /**
      * Filtres communs à la liste et à l'export.
      *
-     * @return array{centre: string, type: string, q: string}
+     * @return array<string, mixed>
      */
     public function filtres(): array
     {
@@ -45,23 +62,52 @@ class Index extends Component
             $centre = (string) (CentreDeTravail::actuel()->id ?? '*');
         }
 
-        return ['centre' => $centre === '' ? '*' : $centre, 'type' => $this->type, 'q' => $this->q];
+        return [
+            'centre' => $centre === '' ? '*' : $centre,
+            'type' => $this->type,
+            'q' => $this->q,
+            'etat' => $this->etat,
+            'sans_responsable' => $this->sansResponsable,
+            'tri' => $this->tri,
+        ];
     }
 
     /**
-     * @param  array{centre: string, type: string, q: string}  $filtres
+     * Requête commune à la liste et à l'export, toujours limitée par visiblePour().
+     *
+     * @param  array<string, mixed>  $filtres
      * @return Builder<Materiel>
      */
     public static function requete(array $filtres): Builder
     {
-        return Materiel::query()
+        $centre = (string) ($filtres['centre'] ?? '*');
+        $type = (string) ($filtres['type'] ?? '');
+        $etat = (string) ($filtres['etat'] ?? '');
+
+        $requete = Materiel::query()
             ->visiblePour(Auth::user())
-            ->when($filtres['centre'] !== '*', fn (Builder $q) => $q->where('centre_id', (int) $filtres['centre']))
-            ->when($filtres['type'] !== '', fn (Builder $q) => $q->where('type', $filtres['type']))
-            ->recherche($filtres['q'])
-            ->with(['centre', 'responsable', 'auteur'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id');
+            ->when($centre !== '*', fn (Builder $q) => $q->where('centre_id', (int) $centre))
+            ->when($type !== '', fn (Builder $q) => $q->where('type', $type))
+            ->when(in_array($etat, ['bon', 'pas_bon'], true), fn (Builder $q) => $q->where('etat', $etat))
+            ->when(! empty($filtres['sans_responsable']), fn (Builder $q) => $q->whereNull('responsable_id'))
+            ->recherche((string) ($filtres['q'] ?? ''))
+            ->with(['centre', 'responsable', 'auteur']);
+
+        match ($filtres['tri'] ?? 'recent') {
+            'designation' => $requete->orderBy('designation'),
+            'code' => $requete->orderByRaw('code IS NULL')->orderBy('code'),
+            'emplacement' => $requete->orderBy('emplacement'),
+            'responsable' => $requete->orderBy(User::select('name')->whereColumn('users.id', 'materiels.responsable_id')),
+            default => $requete->orderByDesc('created_at'),
+        };
+
+        return $requete->orderByDesc('id');
+    }
+
+    public function effacerFiltres(): void
+    {
+        $this->reset('type', 'q', 'etat', 'sansResponsable');
+        $this->resetPage();
     }
 
     public function render()
@@ -73,6 +119,7 @@ class Index extends Component
             'filtres' => $filtres,
             'centres' => Centre::orderBy('nom')->get(),
             'types' => TypeMateriel::cases(),
+            'filtresActifs' => $this->type !== '' || $this->q !== '' || $this->etat !== '' || $this->sansResponsable,
             'centreDeTravail' => CentreDeTravail::actuel(),
         ]);
     }
